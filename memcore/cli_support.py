@@ -276,9 +276,16 @@ def _project_or_exit(conn, project_ref):
 
 
 def _agent_identity_or_exit(conn, agent_name):
-    """Return (agent_id, exists) only if deterministic identity is unambiguous."""
+    """Return (agent_id, exists) only if deterministic identity is unambiguous.
+
+    An unnamed agent resolves to the store's own agent (store.implicit_agent_id)
+    so no command ever demands --agent.
+    """
     if not agent_name or not isinstance(agent_name, str):
-        sys.exit('error: agent name is required and must be a non-empty string')
+        agent_id, error = store.implicit_agent_id(conn)
+        if error:
+            sys.exit(f'error: {error}')
+        return agent_id, True
     aid = f'agent-{agent_name}'
     by_id = conn.execute(
         'SELECT name, profile_key FROM agent WHERE id=?', (aid,)

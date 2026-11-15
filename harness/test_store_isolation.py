@@ -19,6 +19,10 @@ ISOLATION_MARKERS = ("MEMCORE_DB_PATH", "telemetry_test_support")
 class DefaultStorePathTest(unittest.TestCase):
     def test_env_pins_the_store(self):
         pinned = os.path.join(mkdtemp(self, prefix="memcore_isolation_"), "memory.db")
+        conn = store.open_store(pinned)
+        conn.execute("INSERT INTO agent (id, name, profile_key) VALUES ('agent-t', 't', 't')")
+        conn.commit()
+        conn.close()
         with patch.dict(os.environ, {"MEMCORE_DB_PATH": pinned}):
             self.assertEqual(store.default_db_path(), pinned)
             with client.MemCore(auto_provision=False) as mc:

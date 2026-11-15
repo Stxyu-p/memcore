@@ -293,6 +293,26 @@ def _zero_page_ratio(path: pathlib.Path, sample_pages: int = 64) -> float:
 
 
 
+def implicit_agent_id(conn) -> tuple[str | None, str | None]:
+    """The agent a store means when nobody names one.
+
+    Callers must not have to pass an agent: a single-agent store is
+    unambiguous, and with several agents only a single distinct project member
+    disambiguates. Anything else is an error the caller can report.
+    """
+    ids = [r[0] for r in conn.execute('SELECT id FROM agent ORDER BY id')]
+    if len(ids) == 1:
+        return ids[0], None
+    if not ids:
+        return None, 'no agent is registered in this store (run: memcore agent add <name>)'
+    members = [r[0] for r in conn.execute(
+        'SELECT DISTINCT agent_id FROM project_membership ORDER BY agent_id')]
+    if len(members) == 1:
+        return members[0], None
+    return None, ('several agents are registered (%s); pass --agent <name>'
+                  % ', '.join(ids[:5]))
+
+
 def default_db_path() -> str:
     """The store this process uses when no caller names one.
 

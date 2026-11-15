@@ -189,7 +189,7 @@ def main(argv=None):
     p = sub.add_parser('remember', help='store a memory', parents=[common])
     p.add_argument('--project', required=True,
                    help='project id/UUID or unique name/slug')
-    p.add_argument('--agent', required=True)
+    p.add_argument('--agent', help="agent id (default: the store's agent)")
     p.add_argument('content')
     p.add_argument('--scope', default='private', choices=['project', 'private'])
     p.add_argument('--type', default='fact')
@@ -210,7 +210,7 @@ def main(argv=None):
     p = sub.add_parser('search', help='FTS5 search over memories', parents=[common])
     p.add_argument('--project', required=True,
                    help='project id/UUID or unique name/slug')
-    p.add_argument('--agent', required=True)
+    p.add_argument('--agent', help="agent id (default: the store's agent)")
     p.add_argument('query', nargs='?', default='')
     p.add_argument('--limit', type=int, default=20)
     p.add_argument('--mode', default='standard', choices=['standard', 'strict', 'historical'],
@@ -226,7 +226,7 @@ def main(argv=None):
     p = sub.add_parser('list', help='browse memories (read-only, filterable)', parents=[common])
     p.add_argument('--project', required=True,
                    help='project id/UUID or unique name/slug')
-    p.add_argument('--agent', required=True)
+    p.add_argument('--agent', help="agent id (default: the store's agent)")
     p.add_argument('--scope', default=None, choices=['project', 'private'])
     p.add_argument('--lifecycle', default=None,
                    choices=['candidate', 'accepted', 'conflict', 'superseded',
@@ -247,13 +247,13 @@ def main(argv=None):
 
     p = sub.add_parser('show', help='inspect one memory in full', parents=[common])
     p.add_argument('memory_id')
-    p.add_argument('--agent', required=True)
+    p.add_argument('--agent', help="agent id (default: the store's agent)")
     p.add_argument('--json', action='store_true', dest='json')
     p.set_defaults(func=cmd_show)
 
     p = sub.add_parser('read', help='read one memory at a progressive level', parents=[common])
     p.add_argument('memory_id')
-    p.add_argument('--agent', required=True)
+    p.add_argument('--agent', help="agent id (default: the store's agent)")
     p.add_argument('--level', choices=['outline', 'full'], default='full')
     p.add_argument('--json', action='store_true', dest='json')
     p.set_defaults(func=cmd_read)
@@ -261,18 +261,18 @@ def main(argv=None):
     p = sub.add_parser('pulse', help='one-screen operational snapshot', parents=[common])
     p.add_argument('--project', required=True,
                    help='project id/UUID or unique name/slug')
-    p.add_argument('--agent', required=True)
+    p.add_argument('--agent', help="agent id (default: the store's agent)")
     p.add_argument('--json', action='store_true', dest='json')
     p.set_defaults(func=cmd_pulse)
 
     p = sub.add_parser('promote', help='private -> project scope', parents=[common])
     p.add_argument('memory_id')
-    p.add_argument('--agent', required=True)
+    p.add_argument('--agent', help="agent id (default: the store's agent)")
     p.set_defaults(func=cmd_promote)
 
     p = sub.add_parser('supersede', help='correct a memory (new version)', parents=[common])
     p.add_argument('memory_id')
-    p.add_argument('--agent', required=True)
+    p.add_argument('--agent', help="agent id (default: the store's agent)")
     p.add_argument('content')
     p.add_argument('--reason', default=None)
     p.add_argument('--when-to-use', default=None, dest='when_to_use',
@@ -287,24 +287,24 @@ def main(argv=None):
 
     p = sub.add_parser('deactivate', help='soft delete a memory', parents=[common])
     p.add_argument('memory_id')
-    p.add_argument('--agent', required=True)
+    p.add_argument('--agent', help="agent id (default: the store's agent)")
     p.set_defaults(func=cmd_deactivate)
 
     p = sub.add_parser('restore', help='restore a disabled memory', parents=[common])
     p.add_argument('memory_id')
-    p.add_argument('--agent', required=True)
+    p.add_argument('--agent', help="agent id (default: the store's agent)")
     p.set_defaults(func=cmd_restore)
 
     p = sub.add_parser('reject', help='reject a memory and create a tombstone', parents=[common])
     p.add_argument('memory_id')
-    p.add_argument('--agent', required=True)
+    p.add_argument('--agent', help="agent id (default: the store's agent)")
     p.add_argument('reason')
     p.set_defaults(func=cmd_reject)
 
     p = sub.add_parser('reject-value', help='file a project refusal guard for a value (pre-emptive)', parents=[common])
     p.add_argument('--project', required=True,
                    help='project id/UUID or unique name/slug')
-    p.add_argument('--agent', required=True)
+    p.add_argument('--agent', help="agent id (default: the store's agent)")
     p.add_argument('--reason', required=True)
     p.add_argument('content')
     p.set_defaults(func=cmd_reject_value)
@@ -313,16 +313,16 @@ def main(argv=None):
     tsub = p.add_subparsers(dest='subcommand', required=True)
     to = tsub.add_parser('override', help='explicitly override an active refusal guard', parents=[common])
     to.add_argument('tombstone_id')
-    to.add_argument('--agent', required=True)
+    to.add_argument('--agent', help="agent id (default: the store's agent)")
     to.set_defaults(func=cmd_tombstone_override)
     tl = tsub.add_parser('list', help='list active refusal guards (content-free)', parents=[common])
     tl.add_argument('--project', required=True,
                     help='project id/UUID or unique name/slug')
-    tl.add_argument('--agent', required=True)
+    tl.add_argument('--agent', help="agent id (default: the store's agent)")
     tl.set_defaults(func=cmd_tombstone_list)
     tu = tsub.add_parser('unreject', help='lift a refusal guard by id or fingerprint prefix', parents=[common])
     tu.add_argument('tombstone_ref')
-    tu.add_argument('--agent', required=True)
+    tu.add_argument('--agent', help="agent id (default: the store's agent)")
     tu.set_defaults(func=cmd_tombstone_unreject)
 
     p = sub.add_parser('gc', help='retention sweep (reversible for memories)', parents=[common])
@@ -340,7 +340,7 @@ def main(argv=None):
     dsub = p.add_subparsers(dest='subcommand', required=True)
     dc = dsub.add_parser('create', parents=[common])
     dc.add_argument('--project', required=True)
-    dc.add_argument('--agent', required=True)
+    dc.add_argument('--agent', help="agent id (default: the store's agent)")
     dc.add_argument('--title', required=True)
     dc.add_argument('--rationale', required=True)
     dc.add_argument('--scope', default='project', choices=['project', 'private'])
@@ -353,7 +353,7 @@ def main(argv=None):
     dc.set_defaults(func=cmd_decision_create)
     dl = dsub.add_parser('list', parents=[common])
     dl.add_argument('--project', required=True)
-    dl.add_argument('--agent', required=True)
+    dl.add_argument('--agent', help="agent id (default: the store's agent)")
     dl.add_argument('--query', default=None)
     dl.add_argument('--status', default=None)
     dl.add_argument('--lifecycle', default=None)
@@ -361,11 +361,11 @@ def main(argv=None):
     dl.set_defaults(func=cmd_decision_list)
     ds = dsub.add_parser('show', parents=[common])
     ds.add_argument('decision_id')
-    ds.add_argument('--agent', required=True)
+    ds.add_argument('--agent', help="agent id (default: the store's agent)")
     ds.set_defaults(func=cmd_decision_show)
     dsp = dsub.add_parser('supersede', parents=[common])
     dsp.add_argument('old_id')
-    dsp.add_argument('--agent', required=True)
+    dsp.add_argument('--agent', help="agent id (default: the store's agent)")
     dsp.add_argument('--title', required=True)
     dsp.add_argument('--rationale', required=True)
     dsp.add_argument('--reason', default=None)
@@ -406,7 +406,7 @@ def main(argv=None):
     trsub = p.add_subparsers(dest='subcommand', required=True)
     tt = trsub.add_parser('thesis', parents=[common], help='record why a symbol matters + invalidation')
     tt.add_argument('--project', required=True)
-    tt.add_argument('--agent', required=True)
+    tt.add_argument('--agent', help="agent id (default: the store's agent)")
     tt.add_argument('symbol')
     tt.add_argument('thesis')
     tt.add_argument('--invalidation', default=None)
@@ -416,7 +416,7 @@ def main(argv=None):
     tt.set_defaults(func=cmd_trade_thesis)
     tr = trsub.add_parser('record', parents=[common], help='record an executed trade')
     tr.add_argument('--project', required=True)
-    tr.add_argument('--agent', required=True)
+    tr.add_argument('--agent', help="agent id (default: the store's agent)")
     tr.add_argument('symbol')
     tr.add_argument('side', choices=['buy', 'sell'])
     tr.add_argument('entry')
@@ -427,7 +427,7 @@ def main(argv=None):
     tr.set_defaults(func=cmd_trade_record)
     tv = trsub.add_parser('review', parents=[common], help='record the post-trade lesson')
     tv.add_argument('--project', required=True)
-    tv.add_argument('--agent', required=True)
+    tv.add_argument('--agent', help="agent id (default: the store's agent)")
     tv.add_argument('trade_memory_id')
     tv.add_argument('symbol')
     tv.add_argument('lesson')
@@ -464,7 +464,7 @@ def main(argv=None):
     p_got = sub.add_parser('gotchas', help='inspect hazards and invariants anchored to a file', parents=[common])
     p_got.add_argument('file', help='file path to inspect')
     p_got.add_argument('--project', default=None)
-    p_got.add_argument('--agent', default=mcp_server.DEFAULT_AGENT)
+    p_got.add_argument('--agent', default=None, help="agent id (default: the store's agent)")
     p_got.add_argument('--limit', type=int, default=20)
     p_got.add_argument('--json', action='store_true', help='output as json')
     p_got.set_defaults(func=cmd_gotchas)
@@ -541,7 +541,7 @@ def main(argv=None):
     p = sub.add_parser('journal-review-list', help='list pending semantic review events', parents=[common])
     p.add_argument('--project', required=True,
                    help='project id/UUID or unique name/slug')
-    p.add_argument('--agent', required=True, help='agent name')
+    p.add_argument('--agent', help="agent name (default: the store's agent)")
     p.add_argument('--limit', type=int, default=20)
     p.add_argument('--show-content', action='store_true',
                    help='explicitly reveal raw untrusted journal content')
@@ -549,7 +549,7 @@ def main(argv=None):
 
     p = sub.add_parser('journal-review-decide', help='remember/ignore/defer one review event', parents=[common])
     p.add_argument('event_id')
-    p.add_argument('--agent', required=True, help='event owner agent name')
+    p.add_argument('--agent', help="event owner agent name (default: the store's agent)")
     p.add_argument('--verdict', required=True, choices=['remember', 'ignore', 'defer'])
     p.add_argument('--content', default='',
                    help='candidate memory content; required for remember')
@@ -560,19 +560,19 @@ def main(argv=None):
 
     p = sub.add_parser('journal-analysis-history', help='show semantic analysis audit history', parents=[common])
     p.add_argument('event_id')
-    p.add_argument('--agent', required=True, help='event owner agent name')
+    p.add_argument('--agent', help="event owner agent name (default: the store's agent)")
     p.set_defaults(func=cmd_journal_analysis_history)
 
     p = sub.add_parser('journal-dismiss', help='dismiss pending unresolved built-in mutation or event', parents=[common])
     p.add_argument('event_id')
-    p.add_argument('--agent', required=True, help='operator agent name')
+    p.add_argument('--agent', help="operator agent name (default: the store's agent)")
     p.add_argument('--rationale', default='operator_dismissed', help='reason for dismissal')
     p.set_defaults(func=cmd_journal_dismiss)
 
     p = sub.add_parser('corroborate', help='scan/apply corroboration promotion (dry-run default)', parents=[common])
     p.add_argument('--project', required=True,
                    help='project id/UUID or unique name/slug')
-    p.add_argument('--agent', required=True, help='operator agent name')
+    p.add_argument('--agent', help="operator agent name (default: the store's agent)")
     p.add_argument('--apply', action='store_true',
                    help='promote eligible claims (dry-run otherwise)')
     p.set_defaults(func=cmd_corroborate)
@@ -600,7 +600,7 @@ def main(argv=None):
 
     p = sub.add_parser('import', help='import memories from JSON', parents=[common])
     p.add_argument('--file', required=True, help='JSON file path')
-    p.add_argument('--agent', required=True, help='agent name')
+    p.add_argument('--agent', help="agent name (default: the store's agent)")
     p.add_argument('--project', required=True,
                    help='project id/UUID or unique name/slug')
     p.add_argument('--scope', default='project', choices=['project', 'private'],
@@ -638,7 +638,7 @@ def main(argv=None):
     p = sub.add_parser('mark-conflict', help='mark two memories as conflict (governed)', parents=[common])
     p.add_argument('--project', required=True,
                    help='project id/UUID or unique name/slug')
-    p.add_argument('--agent', required=True, help='acting agent name')
+    p.add_argument('--agent', help="acting agent name (default: the store's agent)")
     p.add_argument('--memory-a', required=True)
     p.add_argument('--memory-b', required=True)
     p.add_argument('--reason', required=True)
@@ -647,7 +647,7 @@ def main(argv=None):
     p.set_defaults(func=cmd_mark_conflict)
 
     p = sub.add_parser('history', help='show the version valid at a timestamp', parents=[common])
-    p.add_argument('--agent', required=True, help='reading agent name')
+    p.add_argument('--agent', help="reading agent name (default: the store's agent)")
     p.add_argument('memory_id')
     p.add_argument('--as-of', required=True, dest='as_of',
                    help="ISO timestamp, e.g. '2026-09-01T00:00:00Z'")
@@ -662,14 +662,14 @@ def main(argv=None):
     vs = vsub.add_parser('sync', help='sync Markdown vault edits back to SQLite', parents=[common])
     vs.add_argument('--path', default='~/.memcore/vault', help='vault directory')
     vs.add_argument('--project', required=True, help='project id or unique name')
-    vs.add_argument('--agent', required=True, help='agent id')
+    vs.add_argument('--agent', help='agent id (default: the store\'s agent)')
     vs.set_defaults(func=cmd_vault_sync)
 
     p = sub.add_parser('sleep', help='run offline knowledge metabolism & generate Dream Report', parents=[common])
 
     p.add_argument('--vault', default='~/.memcore/vault', help='vault directory')
     p.add_argument('--project', required=True, help='project id or unique name')
-    p.add_argument('--agent', required=True, help='agent id')
+    p.add_argument('--agent', help='agent id (default: the store\'s agent)')
     p.set_defaults(func=cmd_sleep)
 
     p = sub.add_parser('rebuild', help='rebuild SQLite database from Markdown vault', parents=[common])

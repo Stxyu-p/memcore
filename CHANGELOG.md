@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **No command or tool demands an agent identity any more.** `MEMCORE_AGENT` was
+  read at import time and defaulted to the literal `"sora"` — a stranger's
+  name. A fresh store therefore failed every one of the 22 MCP tools with
+  `PermissionError: configured agent is not registered for this project`, while
+  a store that happened to contain `sora` silently acted as that agent.
+  Identity now resolves per call: `MEMCORE_AGENT`, else the store's own agent
+  (`store.implicit_agent_id`: the single registered agent, or the single
+  distinct project member), else a clear error naming the candidates. `--agent`
+  is optional on every CLI command, `MemCore(agent=None)` resolves the same way,
+  and the MCP client uses the identity the client resolved instead of the raw
+  environment value.
 - **`memcore rebuild` no longer dies on a foreign key.** `--project default` is a
   project *name*, and rebuild inserted it as an id: the row collided with the
   existing `proj-default` (UNIQUE name) was ignored, and the membership insert

@@ -75,7 +75,15 @@ def _resolve_default_project() -> str:
 
 
 DEFAULT_PROJECT = _resolve_default_project()
-DEFAULT_AGENT = os.environ.get("MEMCORE_AGENT", "sora")
+def _configured_agent() -> str:
+    """The identity override, read per call so tests and hosts can set it.
+
+    Empty means "whatever agent this store has" (store.implicit_agent_id).
+    """
+    return os.environ.get("MEMCORE_AGENT", "").strip()
+
+
+DEFAULT_AGENT = _configured_agent()  # snapshot for importers; _client re-reads
 
 TOOLS = [
     {
@@ -551,14 +559,19 @@ class MethodNotFound(Exception):
 def _client(args: dict[str, Any]) -> MemCore:
     if args.get("db_path") is not None:
         raise ValueError("db_path is server-configured via MEMCORE_DB_PATH")
+    # env wins (hosts set it per process); the module attribute is the
+    # documented hook tests use to bind an identity; empty means "this store's".
+    configured_agent = _configured_agent() or DEFAULT_AGENT
     requested_agent = args.get("agent")
-    if requested_agent and str(requested_agent).strip() != DEFAULT_AGENT:
+    if requested_agent and str(requested_agent).strip() != configured_agent:
         raise PermissionError("agent identity is server-configured via MEMCORE_AGENT")
 
     db_path = store.default_db_path()
     project = str(args.get("project") or DEFAULT_PROJECT).strip() or DEFAULT_PROJECT
-    client = MemCore(db_path=db_path, project=project, agent=DEFAULT_AGENT, auto_provision=False)
+    client = MemCore(db_path=db_path, project=project, agent=configured_agent, auto_provision=False)
     assert client.conn is not None
+    # The identity the client resolved (MEMCORE_AGENT, else the store's own agent).
+    agent_ref = client.agent
     try:
         with store.write_tx(client.conn):
             project_row = client.conn.execute(
@@ -566,7 +579,7 @@ def _client(args: dict[str, Any]) -> MemCore:
             ).fetchone()
             agent_row = client.conn.execute(
                 "SELECT id FROM agent WHERE id=? OR profile_key=? OR name=?",
-                (DEFAULT_AGENT, DEFAULT_AGENT, DEFAULT_AGENT),
+                (agent_ref, agent_ref, agent_ref),
             ).fetchone()
 
             if project_row:
@@ -584,9 +597,9 @@ def _client(args: dict[str, Any]) -> MemCore:
                 if not agent_row:
                     client.conn.execute(
                         "INSERT INTO agent (id, name, profile_key) VALUES (?, ?, ?)",
-                        (DEFAULT_AGENT, DEFAULT_AGENT, DEFAULT_AGENT),
+                        (agent_ref, agent_ref, agent_ref),
                     )
-                    agent_id = DEFAULT_AGENT
+                    agent_id = agent_ref
                 else:
                     agent_id = agent_row[0]
                 client.conn.execute(

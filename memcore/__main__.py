@@ -8,6 +8,7 @@ import os  # harness patches memcore.__main__.os.replace
 import sys  # tests swap cli.sys.stdout/stderr
 
 from . import export as export_mod, mcp_server, store
+from .write_support import MemCoreError
 
 from .mcp_install import add_install_arguments, run_clients, run_install
 
@@ -740,7 +741,11 @@ def main(argv=None):
     # "given at the top level" without suppressing its own default.
     if not getattr(args, 'db', None):
         args.db = DEFAULT_DB
-    args.func(args)
+    # One error boundary: a governed refusal is a message, not a traceback.
+    try:
+        args.func(args)
+    except (MemCoreError, store.StoreError) as exc:
+        sys.exit(f'error: {exc}')
 
 
 if __name__ == '__main__':

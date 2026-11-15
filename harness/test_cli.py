@@ -889,5 +889,30 @@ class CliListShowTests(unittest.TestCase):
         self.assertIn('not found', str(ctx.exception))
 
 
+class CliErrorBoundaryTests(unittest.TestCase):
+    """A governed refusal is a message, never a traceback.
+
+    decision list used to raise PermissionDenied straight through main() and
+    dump a 20-line traceback at the user.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix='memcore_cli_err_')
+        self.db = os.path.join(self.tmp.name, 'memory.db')
+        conn = store.open_store(self.db)
+        conn.execute("INSERT INTO project (id, name) VALUES ('proj-default', 'default')")
+        conn.execute(
+            "INSERT INTO agent (id, name, profile_key) VALUES ('agent-hermes', 'hermes', 'hermes')")
+        conn.commit()
+        conn.close()
+
+    def test_permission_denied_is_a_message_not_a_traceback(self):
+        with self.assertRaises(SystemExit) as ctx:
+            cli.main(['--db', self.db, 'decision', 'list',
+                      '--project', 'default', '--agent', 'hermes'])
+        self.assertTrue(str(ctx.exception.code).startswith('error: '), ctx.exception.code)
+        self.assertIn('not a member', str(ctx.exception.code))
+
+
 if __name__ == '__main__':
     unittest.main()

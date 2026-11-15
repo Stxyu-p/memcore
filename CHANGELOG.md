@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **A governed refusal from the CLI is a message, not a traceback.** `main()` now
+  wraps the command handler and turns `MemCoreError` / `StoreError` into
+  `error: <reason>` with exit code 1. `memcore decision list` used to raise
+  `PermissionDenied` straight through and dump a 20-line traceback when the
+  agent was not a member of the project.
 - **One resolver decides where the store lives.** `MEMCORE_DB_PATH` was honoured
   by the MCP server but silently ignored by `MemCore()` and the CLI, which each
   had their own copy of the `~/.memcore/memory.db` constant. `store.default_db_path()`

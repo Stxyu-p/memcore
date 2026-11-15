@@ -7,7 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- **The harness no longer leaks temp directories.** Every `tempfile.mkdtemp`
+- **One resolver decides where the store lives.** `MEMCORE_DB_PATH` was honoured
+  by the MCP server but silently ignored by `MemCore()` and the CLI, which each
+  had their own copy of the `~/.memcore/memory.db` constant. `store.default_db_path()`
+  is now the single definition (env wins, user store is the fallback) and
+  `MemCore()`, the CLI and `_client()` all call it. Importing
+  `telemetry_test_support` now pins the store as well as telemetry, and
+  `harness/test_store_isolation.py` fails if a test builds a client without
+  pinning a store — the leak that once wrote projects `p` / `new-project` and
+  agents `spoofed-agent` / `bound-agent` into the real database.
+- **The harness no longer leaks temp directories.**
   call in `harness/` is replaced by `tmp_support.mkdtemp`, which removes the
   directory in `addCleanup` (module-level fixtures: at exit). A full suite run
   used to leave ~700 `memcore_*` directories behind; 50k of them (~900 MB) had

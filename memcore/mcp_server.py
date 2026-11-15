@@ -31,11 +31,11 @@ if _ROOT not in sys.path:
 
 try:
     from . import core, gotchas, ingest, progressive, store, tripwire
-    from .client import DEFAULT_DB, MemCore
+    from .client import MemCore
     from .write_support import ContradictionHold, __version__ as _PKG_VERSION
 except ImportError:
     from memcore import core, gotchas, ingest, progressive, store, tripwire  # type: ignore
-    from memcore.client import DEFAULT_DB, MemCore  # type: ignore
+    from memcore.client import MemCore  # type: ignore
     from memcore.write_support import ContradictionHold, __version__ as _PKG_VERSION  # type: ignore
 
 SERVER_INFO = {"name": "memcore", "version": _PKG_VERSION}
@@ -555,7 +555,7 @@ def _client(args: dict[str, Any]) -> MemCore:
     if requested_agent and str(requested_agent).strip() != DEFAULT_AGENT:
         raise PermissionError("agent identity is server-configured via MEMCORE_AGENT")
 
-    db_path = str(os.environ.get("MEMCORE_DB_PATH") or DEFAULT_DB)
+    db_path = store.default_db_path()
     project = str(args.get("project") or DEFAULT_PROJECT).strip() or DEFAULT_PROJECT
     client = MemCore(db_path=db_path, project=project, agent=DEFAULT_AGENT, auto_provision=False)
     assert client.conn is not None

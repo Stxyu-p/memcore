@@ -8,8 +8,6 @@ from typing import Any
 
 from . import core, store
 
-DEFAULT_DB = str(pathlib.Path.home() / ".memcore" / "memory.db")
-
 
 class MemCore:
     """High-level client for MemCore governed memory.
@@ -28,7 +26,7 @@ class MemCore:
         agent: str = "default",
         auto_provision: bool = True,
     ):
-        self.db_path = db_path or DEFAULT_DB
+        self.db_path = db_path or store.default_db_path()
         self.project = project if isinstance(project, str) and project.strip() else "default"
         self.agent = agent if isinstance(agent, str) and agent.strip() else "default"
         self.conn = store.open_store(self.db_path)

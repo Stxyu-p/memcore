@@ -81,7 +81,7 @@ def _sync_memcore_global_skill() -> None:
 
 
 
-DEFAULT_DB = str(pathlib.Path.home() / '.memcore' / 'memory.db')
+DEFAULT_DB = store.default_db_path()
 
 
 

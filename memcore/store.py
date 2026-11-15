@@ -293,6 +293,16 @@ def _zero_page_ratio(path: pathlib.Path, sample_pages: int = 64) -> float:
 
 
 
+def default_db_path() -> str:
+    """The store this process uses when no caller names one.
+
+    ``$MEMCORE_DB_PATH`` (how the MCP server and the tests pin a store) wins;
+    otherwise the user's real store at ``~/.memcore/memory.db``.
+    """
+    return (os.environ.get("MEMCORE_DB_PATH")
+            or str(pathlib.Path.home() / ".memcore" / "memory.db"))
+
+
 def open_store(db_path: str, check_same_thread: bool = True) -> sqlite3.Connection:
     """
     Open (creating if needed) a MemCore store.

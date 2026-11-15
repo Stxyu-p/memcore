@@ -343,7 +343,7 @@ memcore clients
 <a id="native-hermes-agent-integration"></a>
 ### MCP Process Identity, Scope & Recall Telemetry
 
-For the stdio MCP server, configure `MEMCORE_AGENT` and `MEMCORE_DB_PATH` in the server process. Tool arguments cannot change the server identity or redirect its database. Existing projects require membership for that configured agent; a genuinely new project is initialized for it as owner. Do not treat a caller-provided `project` value as authorization by itself.
+The stdio MCP server takes its identity from `MEMCORE_AGENT` when that variable is set; otherwise it acts as the store's own agent (the single registered agent, or the single distinct project member) and fails with the candidate list when the store is ambiguous. `MEMCORE_DB_PATH` pins the database. Tool arguments cannot change the server identity or redirect its database. Existing projects require membership for the resolved agent; a genuinely new project is initialized for it as owner. Do not treat a caller-provided `project` value as authorization by itself.
 
 The `memory_gotchas` and `memory_tripwire_check` tools expose file-anchored hazards and active tripwires. File-anchored memories respect scope: project memories are shared with project members, while private memories are visible only to their owner.
 

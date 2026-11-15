@@ -19,10 +19,10 @@ All tests use isolated tmp stores; NEVER touch live ~/.memcore/memory.db.
 """
 import telemetry_test_support
 import os
-import tempfile
 import unittest
 
 from memcore import ablation, core, store
+from tmp_support import mkdtemp
 
 _FLAGS = ('MEMCORE_ABLATE_ALIAS_EXPANSION', 'MEMCORE_ABLATE_THAI_BIGRAM',
           'MEMCORE_ABLATE_DECAY', 'MEMCORE_FAKE_NOW',
@@ -48,7 +48,7 @@ class DecayRankingBase(unittest.TestCase):
         for flag in _FLAGS:
             os.environ.pop(flag, None)
         ablation._reset_ablation_cache()
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_decayrank_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_decayrank_')
         self.conn, self.db_path = _make_store(self.tmpdir)
         self.project = 'p-decay'
         self.agent = 'a-decay'
@@ -217,7 +217,7 @@ class FreshnessLabelProjectionTests(unittest.TestCase):
     def setUp(self):
         from memcore import ablation as _ablation
         _ablation._reset_ablation_cache()
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_freshlabel_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_freshlabel_')
         self.db_path = os.path.join(self.tmpdir, 'fresh.db')
         self.conn = store.open_store(self.db_path)
         self.conn.execute("INSERT INTO project (id, name) VALUES ('p-f', 'f')")

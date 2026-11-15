@@ -14,13 +14,14 @@ import tempfile
 import unittest
 
 from memcore import core, export as export_mod, store
+from tmp_support import mkdtemp
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class ExportBase(unittest.TestCase):
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_export_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_export_')
         self.db = os.path.join(self.tmpdir, 'export.db')
         self.conn = store.open_store(self.db)
         self.conn.execute(

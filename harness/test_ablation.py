@@ -7,10 +7,10 @@ these tests never open the live path).
 """
 import telemetry_test_support
 import os
-import tempfile
 import unittest
 
 from memcore import ablation, core, store
+from tmp_support import mkdtemp
 
 
 def _make_store(tmpdir):
@@ -51,7 +51,7 @@ class AblationBase(unittest.TestCase):
         for flag in _FLAGS:
             os.environ.pop(flag, None)
         ablation._reset_ablation_cache()
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_ablation_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_ablation_')
         self.conn, self.db_path = _make_store(self.tmpdir)
 
     def tearDown(self):

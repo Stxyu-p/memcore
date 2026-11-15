@@ -10,16 +10,16 @@ import io
 import os
 import pathlib
 import sqlite3
-import tempfile
 import time
 import unittest
 
 from memcore import core, store
+from tmp_support import mkdtemp
 
 
 class BackupBase(unittest.TestCase):
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_backup_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_backup_')
         self.db_path = os.path.join(self.tmpdir, 'memory.db')
         self.conn = store.open_store(self.db_path)
         self.project = 'proj-backup'
@@ -309,7 +309,7 @@ class TestProvenanceSeal(unittest.TestCase):
     """Phase 6a: tamper-evident seal on journal writes."""
 
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_prov_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_prov_')
         self.db_path = os.path.join(self.tmpdir, 'prov.db')
         self.conn = store.open_store(self.db_path)
         self.project = 'proj-prov'
@@ -403,8 +403,7 @@ class TestReinforcementDecay(unittest.TestCase):
     """Phase 6b: used facts resist decay, unused facts fade."""
 
     def setUp(self):
-        import tempfile
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_reinf_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_reinf_')
         self.db_path = os.path.join(self.tmpdir, 'reinf.db')
         self.conn = store.open_store(self.db_path)
         self.project = 'proj-reinf'
@@ -492,8 +491,7 @@ class TestContradictionSweep(unittest.TestCase):
     """Phase 6c: same subject + opposite polarity proposes, never resolves."""
 
     def setUp(self):
-        import tempfile
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_contra_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_contra_')
         self.db_path = os.path.join(self.tmpdir, 'contra.db')
         self.conn = store.open_store(self.db_path)
         self.project = 'proj-contra'
@@ -593,8 +591,7 @@ class TestScopeDetail(unittest.TestCase):
     """Phase 6d: scope_detail subdivides private scope; governance untouched."""
 
     def setUp(self):
-        import tempfile
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_scoped_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_scoped_')
         self.db_path = os.path.join(self.tmpdir, 'scoped.db')
         self.conn = store.open_store(self.db_path)
         self.project = 'proj-scoped'
@@ -678,8 +675,8 @@ class TestBitemporalRead(unittest.TestCase):
     """Phase 6e: point-in-time reads over closed validity windows."""
 
     def setUp(self):
-        import tempfile, time
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_bitemp_')
+        import time
+        self.tmpdir = mkdtemp(self, prefix='memcore_bitemp_')
         self.db_path = os.path.join(self.tmpdir, 'bitemp.db')
         self.conn = store.open_store(self.db_path)
         self.project = 'proj-bitemp'
@@ -767,11 +764,7 @@ class TestZeroFillGuard(unittest.TestCase):
     """
 
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_zerofill_')
-
-    def tearDown(self):
-        import shutil
-        shutil.rmtree(self.tmpdir, ignore_errors=True)
+        self.tmpdir = mkdtemp(self, prefix='memcore_zerofill_')
 
     def _write_pages(self, name, pages):
         path = os.path.join(self.tmpdir, name)
@@ -827,7 +820,7 @@ class TestDoctorGatesOnBackups(unittest.TestCase):
     """doctor output must expose recovery state."""
 
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_doctor_backup_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_doctor_backup_')
         self.db_path = os.path.join(self.tmpdir, 'memory.db')
 
     def tearDown(self):
@@ -900,7 +893,7 @@ class TestCorroborationFunnel(unittest.TestCase):
     """The number that tells whether ADR-0018 can ever fire."""
 
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_funnel_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_funnel_')
         self.db_path = os.path.join(self.tmpdir, 'memory.db')
         self.conn = store.open_store(self.db_path)
         self.project = 'proj-funnel'

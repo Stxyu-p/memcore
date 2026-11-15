@@ -6,12 +6,12 @@ Isolated tmp stores; NEVER touches live ~/.memcore/memory.db.
 """
 import os
 import sys
-import tempfile
 import unittest
 
 sys.path.insert(0, 'C:/Users/BlankScreen/Workspace/memcore')
 
 from memcore import core, ingest, store
+from tmp_support import mkdtemp
 
 
 def _make_store(tmpdir):
@@ -27,7 +27,7 @@ def _make_store(tmpdir):
 
 class TestSecretScrub(unittest.TestCase):
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_scrub_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_scrub_')
         self.conn, self.db_path = _make_store(self.tmpdir)
 
     def tearDown(self):

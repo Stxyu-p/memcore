@@ -1,14 +1,14 @@
 """Semantic review queue and governed verdict application tests."""
 import os
-import tempfile
 import unittest
 
 from memcore import core, ingest, store
+from tmp_support import mkdtemp
 
 
 class SemanticAnalysisTests(unittest.TestCase):
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_semantic_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_semantic_')
         self.db_path = os.path.join(self.tmpdir, 'semantic.db')
         self.conn = store.open_store(self.db_path)
         self.project = 'proj-demo'

@@ -16,10 +16,10 @@ later optimisation cannot silently reintroduce it.
 import telemetry_test_support
 import os
 import sys
-import tempfile
 import unittest
 
 from memcore import core, store
+from tmp_support import mkdtemp
 
 sys.path.insert(0, os.path.join(
     os.path.dirname(__file__), "..", "integrations", "hermes", "memcore"))
@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.join(
 
 class ReviewFixBase(unittest.TestCase):
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix="memcore_reviewfix_")
+        self.tmpdir = mkdtemp(self, prefix="memcore_reviewfix_")
         self.db_path = os.path.join(self.tmpdir, "reviewfix.db")
         self.conn = store.open_store(self.db_path)
         self.project = "proj-rf"
@@ -208,7 +208,7 @@ class CachedHandleTransactionTests(unittest.TestCase):
             "memcore_plugin_rf", plugin_path)
         plugin = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(plugin)
-        tmpdir = tempfile.mkdtemp(prefix="memcore_rf_conn_")
+        tmpdir = mkdtemp(self, prefix="memcore_rf_conn_")
         db_path = os.path.join(tmpdir, "conn.db")
         try:
             plugin.reset_conn()

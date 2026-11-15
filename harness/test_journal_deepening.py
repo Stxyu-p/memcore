@@ -1,14 +1,14 @@
 """Regression tests for the deepened Journal engine (ingest.record and ingest.sweep)."""
 import os
-import tempfile
 import unittest
 
 from memcore import ingest, store
+from tmp_support import mkdtemp
 
 
 class TestJournalDeepening(unittest.TestCase):
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_jnl_deep_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_jnl_deep_')
         self.db_path = os.path.join(self.tmpdir, 'journal.db')
         self.conn = store.open_store(self.db_path)
         self.project = 'proj-demo'

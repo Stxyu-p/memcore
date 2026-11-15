@@ -14,16 +14,16 @@ import telemetry_test_support
 import json
 import os
 import pathlib
-import tempfile
 import unittest
 from unittest.mock import patch
 
 from memcore import client, core, export as export_mod, mcp_server, store
+from tmp_support import mkdtemp
 
 
 class AiMemoryUpgradesTest(unittest.TestCase):
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_upgrades_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_upgrades_')
         self.db_path = os.path.join(self.tmpdir, 'memory.db')
         self.conn = store.open_store(self.db_path)
         self.conn.execute(

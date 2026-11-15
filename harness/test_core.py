@@ -9,9 +9,10 @@ import telemetry_test_support
 import os
 import sqlite3
 import sys
-import tempfile
 import threading
 import unittest
+
+from tmp_support import mkdtemp
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 from memcore import store, core
@@ -21,7 +22,7 @@ class CoreTestBase(unittest.TestCase):
     """Temp file store + two agents (alice owner, bob member) in one project."""
 
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_unit_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_unit_')
         self.db_path = os.path.join(self.tmpdir, 'unit.db')
         self.conn = store.open_store(self.db_path)
         self.project = 'proj-alpha'

@@ -10,10 +10,10 @@ tokenizer, hybrid) must move these numbers up, never down.
 """
 import telemetry_test_support
 import os
-import tempfile
 import unittest
 
 from memcore import core, store
+from tmp_support import mkdtemp
 
 # (query, expected_content_substring, tier)
 QUERIES = (
@@ -69,7 +69,7 @@ class RecallBaselineBase(unittest.TestCase):
     def setUp(self):
         from memcore import ablation as _ablation
         _ablation._reset_ablation_cache()
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_recall_base_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_recall_base_')
         self.db_path = os.path.join(self.tmpdir, 'recall.db')
         self.conn = store.open_store(self.db_path)
         self.project = 'proj-recall'

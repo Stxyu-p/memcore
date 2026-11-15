@@ -11,19 +11,19 @@ import telemetry_test_support
 import concurrent.futures
 import os
 import sys
-import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 from memcore import store, core
 from memcore.core import MemCoreError, PermissionDenied, NotFound
+from tmp_support import mkdtemp
 
 
 class SadistTestBase(unittest.TestCase):
     """Temp DB store with multi-agent setup (alice owner, bob member)."""
 
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_sadist_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_sadist_')
         self.db_path = os.path.join(self.tmpdir, 'sadist.db')
         self.conn = store.open_store(self.db_path)
         self.project = 'proj-sadist'

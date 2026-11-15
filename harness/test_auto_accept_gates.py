@@ -8,14 +8,14 @@ audit with no new row, terminal accept -> raises, tombstone -> refuses.
 Isolated store per test — NEVER touches ~/.memcore.
 """
 import os
-import tempfile
 import unittest
 
 from memcore import core, ingest, store
+from tmp_support import mkdtemp
 
 
 def _make_test_store():
-    tmp = tempfile.mkdtemp(prefix='memcore_gates_')
+    tmp = mkdtemp(prefix='memcore_gates_')
     db = os.path.join(tmp, 'memory.db')
     conn = store.open_store(db)
     conn.execute("INSERT INTO project (id, name) VALUES ('proj-test','test')")

@@ -7,19 +7,19 @@ with a prefix escape hatch (soft override, never a hard delete).
 """
 import os
 import sys
-import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 from memcore import store, core
 from memcore import __main__ as cli
+from tmp_support import mkdtemp
 
 
 class RejectionHardeningBase(unittest.TestCase):
     """Temp file store + alice (owner) / bob (member) in one project."""
 
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_reject_hard_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_reject_hard_')
         self.db_path = os.path.join(self.tmpdir, 'reject.db')
         self.conn = store.open_store(self.db_path)
         self.project = 'proj-reject'

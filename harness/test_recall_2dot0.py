@@ -7,10 +7,10 @@ All tests use isolated tmp stores; NEVER touch live ~/.memcore/memory.db.
 """
 import telemetry_test_support
 import os
-import tempfile
 import unittest
 
 from memcore import core, store
+from tmp_support import mkdtemp
 
 
 def _make_store(tmpdir, project='proj-recall2', agent='agent-recall2'):
@@ -49,7 +49,7 @@ class TestRecall2dot0(unittest.TestCase):
     def setUp(self):
         from memcore import ablation as _ablation
         _ablation._reset_ablation_cache()
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_recall2_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_recall2_')
         self.conn, self.db_path, self.project, self.agent = _make_store(self.tmpdir)
 
     def tearDown(self):

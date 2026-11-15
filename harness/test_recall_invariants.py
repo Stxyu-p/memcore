@@ -10,17 +10,17 @@ Each check is an assert so a break fails loudly instead of printing a number.
 """
 import telemetry_test_support
 import os
-import tempfile
 import unittest
 
 from memcore import core, store
+from tmp_support import mkdtemp
 
 
 class RecallInvariantTests(unittest.TestCase):
     """One store, one set of facts written by several agents."""
 
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix="memcore_invariants_")
+        self.tmpdir = mkdtemp(self, prefix="memcore_invariants_")
         self.db_path = os.path.join(self.tmpdir, "invariants.db")
         self.conn = store.open_store(self.db_path)
         self.project = "proj-inv"

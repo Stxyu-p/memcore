@@ -5,15 +5,15 @@ Isolated store per test_dispatch_roundtrip.py pattern — NEVER touches ~/.memco
 """
 import telemetry_test_support
 import os
-import tempfile
 import unittest
 
 from memcore import core, store
 from memcore import contradiction as cd
+from tmp_support import mkdtemp
 
 
 def _make_test_store():
-    tmp = tempfile.mkdtemp(prefix='memcore_gate_')
+    tmp = mkdtemp(prefix='memcore_gate_')
     db = os.path.join(tmp, 'memory.db')
     conn = store.open_store(db)
     conn.execute("INSERT INTO project (id, name) VALUES ('proj-test','test')")
@@ -349,8 +349,7 @@ class AcceptedCreateChokePointTests(unittest.TestCase):
     create_memory choke point, not only in the ingest/semantic lanes."""
 
     def setUp(self):
-        import tempfile
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_acceptgate_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_acceptgate_')
         self.db_path = os.path.join(self.tmpdir, 'acceptgate.db')
         self.conn = store.open_store(self.db_path)
         self.project = 'proj-accept'

@@ -7,12 +7,12 @@ import contextlib
 import io
 import json
 import os
-import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 
 from memcore import core, ingest, store
 from memcore import __main__ as cli
+from tmp_support import mkdtemp
 
 
 def _utc_z(days_ago=0):
@@ -21,7 +21,7 @@ def _utc_z(days_ago=0):
 
 
 def _make_store():
-    tmp = tempfile.mkdtemp(prefix='memcore_obs_')
+    tmp = mkdtemp(prefix='memcore_obs_')
     db = os.path.join(tmp, 'memory.db')
     conn = store.open_store(db)
     conn.execute("INSERT INTO project (id, name) VALUES ('proj-test','test')")

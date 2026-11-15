@@ -4,15 +4,15 @@ Covers ADR-0018 (N=3 accept, N=5 golden, tombstone veto, supersede reset)
 and core.apply_freshness_decay.
 """
 import os
-import tempfile
 import unittest
 
 from memcore import core, store
+from tmp_support import mkdtemp
 
 
 class CorroborationBase(unittest.TestCase):
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_corrob_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_corrob_')
         self.db_path = os.path.join(self.tmpdir, 'corrob.db')
         self.conn = store.open_store(self.db_path)
         self.project = 'proj-demo'

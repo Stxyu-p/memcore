@@ -6,15 +6,15 @@ auto-dismiss, defer-cap, sweepable vs young health).
 """
 import telemetry_test_support
 import os
-import tempfile
 import unittest
 
 from memcore import core, ingest, store
+from tmp_support import mkdtemp
 
 
 class AutonomyBase(unittest.TestCase):
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_autonomy_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_autonomy_')
         self.db_path = os.path.join(self.tmpdir, 'autonomy.db')
         self.conn = store.open_store(self.db_path)
         self.project = 'proj-demo'

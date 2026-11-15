@@ -1,15 +1,15 @@
 """Tests for raw Hermes ingress journal and conservative analyzer."""
 import telemetry_test_support
 import os
-import tempfile
 import unittest
 
 from memcore import core, ingest, store
+from tmp_support import mkdtemp
 
 
 class IngestTestBase(unittest.TestCase):
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_ingest_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_ingest_')
         self.db_path = os.path.join(self.tmpdir, 'ingest.db')
         self.conn = store.open_store(self.db_path)
         self.project = 'proj-demo'

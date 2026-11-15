@@ -1,14 +1,14 @@
 """Provider-agnostic semantic analyzer adapter tests."""
 import os
-import tempfile
 import unittest
 
 from memcore import core, ingest, semantic, store
+from tmp_support import mkdtemp
 
 
 class SemanticAdapterTests(unittest.TestCase):
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix='memcore_semantic_adapter_')
+        self.tmpdir = mkdtemp(self, prefix='memcore_semantic_adapter_')
         self.db_path = os.path.join(self.tmpdir, 'semantic-adapter.db')
         self.conn = store.open_store(self.db_path)
         self.project = 'proj-demo'

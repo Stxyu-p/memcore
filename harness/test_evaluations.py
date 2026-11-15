@@ -13,7 +13,6 @@ import hashlib
 import pathlib
 import sqlite3
 import sys
-import tempfile
 import threading
 import time
 import unittest
@@ -22,6 +21,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 import fixtures
 from memcore import core, store
+from tmp_support import mkdtemp
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -414,7 +414,7 @@ class TestE9_Concurrency(unittest.TestCase):
     WRITES_PER = 10
 
     def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix='sm_concurrency_')
+        self.tmpdir = mkdtemp(self, prefix='sm_concurrency_')
         self.db_path = os.path.join(self.tmpdir, 'test.db')
         self.conn = fixtures.seed(self.db_path)
         # Count baseline rows (from fixtures) so concurrent writes are measured correctly
@@ -507,7 +507,7 @@ class TestE10_CrashRecovery(unittest.TestCase):
 
     def test_db_survives_terminated_writer(self):
         """A WAL-mode SQLite DB must survive an abruptly-closed connection."""
-        tmpdir = tempfile.mkdtemp(prefix='sm_crash_')
+        tmpdir = mkdtemp(self, prefix='sm_crash_')
         db_path = os.path.join(tmpdir, 'crash_test.db')
 
         # Phase 1: create DB with schema and seed some data
@@ -547,7 +547,7 @@ class TestE10_CrashRecovery(unittest.TestCase):
 
     def test_audit_consistent_after_reopen(self):
         """After crash recovery, all previously committed audit events must survive."""
-        tmpdir = tempfile.mkdtemp(prefix='sm_audit_')
+        tmpdir = mkdtemp(self, prefix='sm_audit_')
         db_path = os.path.join(tmpdir, 'audit_test.db')
         conn = fixtures.seed(db_path)
 
@@ -583,7 +583,7 @@ class TestE11_Daemonless(EvalTestBase):
 
     def test_no_background_process_after_all_connections_close(self):
         """After closing all DB connections, no process holds a lock on the DB."""
-        tmpdir = tempfile.mkdtemp(prefix='sm_daemon_')
+        tmpdir = mkdtemp(self, prefix='sm_daemon_')
         db_path = os.path.join(tmpdir, 'daemon_test.db')
         conn = fixtures.seed(db_path)
         conn.close()

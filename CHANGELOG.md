@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **The harness no longer leaks temp directories.** Every `tempfile.mkdtemp`
+  call in `harness/` is replaced by `tmp_support.mkdtemp`, which removes the
+  directory in `addCleanup` (module-level fixtures: at exit). A full suite run
+  used to leave ~700 `memcore_*` directories behind; 50k of them (~900 MB) had
+  piled up in the system temp dir, plus a few hundred inside the repo root.
+
 ## [2.13.1] - 2026-11-14
 
 ### Fixed

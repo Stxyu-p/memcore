@@ -17,7 +17,6 @@ import os
 import sys
 import json
 import pathlib
-import tempfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
 
@@ -26,6 +25,7 @@ from memcore.write import create_memory, supersede, reject_value, list_tombstone
 from memcore.recall import search, recall, query_triples
 from memcore.compaction import compact_project_memories
 from memcore.export_project import export_project_snapshot, import_project_snapshot
+from tmp_support import mkdtemp
 
 
 def run_e2e():
@@ -34,7 +34,7 @@ def run_e2e():
     print("=" * 70)
 
     import shutil
-    tmpdir = tempfile.mkdtemp()
+    tmpdir = mkdtemp()
     conn = None
     conn2 = None
     try:

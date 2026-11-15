@@ -889,6 +889,56 @@ class CliListShowTests(unittest.TestCase):
         self.assertIn('not found', str(ctx.exception))
 
 
+class RebuildRefResolutionTests(unittest.TestCase):
+    """rebuild passed `--project default` straight through as an id.
+
+    The rebuild then inserted project id 'default' next to the existing
+    proj-default row, hit the UNIQUE(profile_key/name) ignore, and died on
+    "FOREIGN KEY constraint failed" for the membership row.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix='memcore_cli_rebuild_')
+        self.addCleanup(self.tmp.cleanup)
+        self.db = os.path.join(self.tmp.name, 'memory.db')
+        self.vault = os.path.join(self.tmp.name, 'vault')
+        os.makedirs(self.vault)
+        conn = store.open_store(self.db)
+        conn.execute("INSERT INTO project (id, name) VALUES ('proj-default', 'default')")
+        conn.execute(
+            "INSERT INTO agent (id, name, profile_key) VALUES ('agent-hermes', 'hermes', 'hermes')")
+        conn.commit()
+        conn.close()
+
+    def _rebuild(self, *extra):
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli.main(['--db', self.db, 'rebuild', '--path', self.vault, *extra])
+
+    def test_project_name_is_resolved_to_its_id(self):
+        self._rebuild('--project', 'default', '--agent', 'hermes')
+        conn = store.open_store(self.db)
+        self.assertEqual(
+            [r[0] for r in conn.execute('SELECT id FROM project ORDER BY id')], ['proj-default'])
+        conn.close()
+
+    def test_two_rebuilds_with_different_agents(self):
+        self._rebuild('--project', 'default', '--agent', 'hermes')
+        self._rebuild('--project', 'default', '--agent', 'second')
+        conn = store.open_store(self.db)
+        keys = [r[0] for r in conn.execute('SELECT profile_key FROM agent ORDER BY profile_key')]
+        conn.close()
+        self.assertEqual(keys, ['hermes', 'second'])
+
+
+class MissingProjectMessageTests(unittest.TestCase):
+    def test_missing_project_is_readable(self):
+        from memcore import cli_support
+        with self.assertRaises(SystemExit) as ctx:
+            cli_support._project_or_exit(None, None)
+        self.assertIn('project name is required', str(ctx.exception))
+        self.assertNotIn('missing_project', str(ctx.exception))
+
+
 class CliErrorBoundaryTests(unittest.TestCase):
     """A governed refusal is a message, never a traceback.
 
@@ -898,6 +948,7 @@ class CliErrorBoundaryTests(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix='memcore_cli_err_')
+        self.addCleanup(self.tmp.cleanup)
         self.db = os.path.join(self.tmp.name, 'memory.db')
         conn = store.open_store(self.db)
         conn.execute("INSERT INTO project (id, name) VALUES ('proj-default', 'default')")

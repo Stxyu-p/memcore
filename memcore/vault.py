@@ -528,9 +528,13 @@ def rebuild_vault_to_db(
             "INSERT OR IGNORE INTO project (id, name, description) VALUES (?, ?, 'Rebuilt project')",
             (project_id, project_id)
         )
+        # profile_key is UNIQUE: hardcoding 'default' meant only the first agent
+        # a store ever rebuilt could be created, and the membership insert below
+        # then failed its foreign key.
+        agent_name = agent_id[6:] if agent_id.startswith('agent-') else agent_id
         conn.execute(
-            "INSERT OR IGNORE INTO agent (id, name, profile_key) VALUES (?, ?, 'default')",
-            (agent_id, agent_id)
+            "INSERT OR IGNORE INTO agent (id, name, profile_key) VALUES (?, ?, ?)",
+            (agent_id, agent_name, agent_name)
         )
         conn.execute(
             "INSERT OR IGNORE INTO project_membership (project_id, agent_id, role) VALUES (?, ?, 'owner')",

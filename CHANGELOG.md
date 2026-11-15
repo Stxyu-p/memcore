@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **`memcore rebuild` no longer dies on a foreign key.** `--project default` is a
+  project *name*, and rebuild inserted it as an id: the row collided with the
+  existing `proj-default` (UNIQUE name) was ignored, and the membership insert
+  then failed `FOREIGN KEY constraint failed`. Rebuild now resolves `--project`
+  and `--agent` against the target store, and the agent it creates derives its
+  `profile_key` from its id instead of hardcoding `'default'` (UNIQUE, so only
+  the first agent a store ever rebuilt could be created).
+- **`sleep` and `vault sync` declare `--project`/`--agent` required.** They were
+  optional in `--help` and then failed with the internal sentinel
+  `error: missing_project:None`; `_project_or_exit` now says
+  `project name is required and must be a non-empty string`.
 - **A governed refusal from the CLI is a message, not a traceback.** `main()` now
   wraps the command handler and turns `MemCoreError` / `StoreError` into
   `error: <reason>` with exit code 1. `memcore decision list` used to raise

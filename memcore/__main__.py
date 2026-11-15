@@ -661,15 +661,15 @@ def main(argv=None):
     ve.set_defaults(func=cmd_vault_export)
     vs = vsub.add_parser('sync', help='sync Markdown vault edits back to SQLite', parents=[common])
     vs.add_argument('--path', default='~/.memcore/vault', help='vault directory')
-    vs.add_argument('--project', help='project id')
-    vs.add_argument('--agent', help='agent id')
+    vs.add_argument('--project', required=True, help='project id or unique name')
+    vs.add_argument('--agent', required=True, help='agent id')
     vs.set_defaults(func=cmd_vault_sync)
 
     p = sub.add_parser('sleep', help='run offline knowledge metabolism & generate Dream Report', parents=[common])
 
     p.add_argument('--vault', default='~/.memcore/vault', help='vault directory')
-    p.add_argument('--project', help='project id')
-    p.add_argument('--agent', help='agent id')
+    p.add_argument('--project', required=True, help='project id or unique name')
+    p.add_argument('--agent', required=True, help='agent id')
     p.set_defaults(func=cmd_sleep)
 
     p = sub.add_parser('rebuild', help='rebuild SQLite database from Markdown vault', parents=[common])

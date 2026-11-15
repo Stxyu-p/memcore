@@ -266,6 +266,8 @@ def _resolve_project_ref(conn, project_ref):
 
 
 def _project_or_exit(conn, project_ref):
+    if not project_ref or not isinstance(project_ref, str):
+        sys.exit('error: project name is required and must be a non-empty string')
     pid, error = _resolve_project_ref(conn, project_ref)
     if error:
         sys.exit(f'error: {error}')

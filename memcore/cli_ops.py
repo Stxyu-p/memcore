@@ -11,7 +11,7 @@ from . import core
 from . import export as export_mod
 from . import ingest
 from . import store
-from .cli_support import DEFAULT_DB
+from .cli_support import DEFAULT_DB, _agent_identity_or_exit, _resolve_project_ref
 from .cli_support import _agent_identity_or_exit
 from .cli_support import _open
 from .cli_support import _open_readonly
@@ -669,8 +669,21 @@ def cmd_sleep(args):
 def cmd_rebuild(args):
     db_path = getattr(args, 'db', None) or DEFAULT_DB
     vault_path = getattr(args, 'path', '~/.memcore/vault')
-    project_id = getattr(args, 'project', None) or 'proj-default'
-    agent_id = getattr(args, 'agent', None) or 'agent-default'
+    project_ref = getattr(args, 'project', None)
+    agent_ref = getattr(args, 'agent', None)
+    # `--project default` is a NAME; rebuilding with it as the id inserted a
+    # duplicate-name project, hit the UNIQUE(name) ignore, and then failed the
+    # membership foreign key. Resolve the refs against the target store first.
+    project_id, agent_id = 'proj-default', 'agent-default'
+    if project_ref or agent_ref:
+        conn = store.open_store(db_path)
+        try:
+            if project_ref:
+                project_id = _resolve_project_ref(conn, project_ref)[0] or project_ref
+            if agent_ref:
+                agent_id = _agent_identity_or_exit(conn, agent_ref)[0]
+        finally:
+            conn.close()
     from .vault import rebuild_vault_to_db
     stats = rebuild_vault_to_db(db_path=db_path, vault_dir=vault_path, agent_id=agent_id, project_id=project_id)
     _out(f"Rebuilt database at {stats['db_path']} from {stats['vault_dir']}: {stats['memories_rebuilt']} memories restored, {stats['tombstones_rebuilt']} tombstones restored.")

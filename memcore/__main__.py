@@ -703,8 +703,9 @@ def main(argv=None):
                 finally:
                     conn.close()
                 print(f"[MemCore Setup Wizard] Store initialized at {a.db} (WAL + FTS5 + default bindings ready)")
-            except Exception:
-                pass
+            except Exception as exc:
+                print(f"[MemCore Setup Wizard] store initialization failed: {exc}",
+                      file=sys.stderr)
         rc = run_install(_memcore_server_spec(), a, remove=False)
         if not getattr(a, 'dry_run', False) and not getattr(a, 'print_only', False):
             _sync_memcore_antigravity_schema()

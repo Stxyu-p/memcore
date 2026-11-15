@@ -9,7 +9,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 from . import store
-from .write import create_memory, _audit, MemCoreError
+from .write import create_memory, _audit
 
 def compact_project_memories(
     conn: sqlite3.Connection,

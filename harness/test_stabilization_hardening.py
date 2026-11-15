@@ -382,7 +382,7 @@ class TestH8AtomicWrites(unittest.TestCase):
                     '# existing hand-authored content\n')
         with open(out_path, 'w', encoding='utf-8') as handle:
             handle.write(original)
-        with mock.patch('memcore.export.os.replace',
+        with mock.patch('memcore.write_support.os.replace',
                         side_effect=OSError('disk full')):
             with self.assertRaises(OSError):
                 export_mod.export(self.conn, 'p', 'a', out_path=out_path)

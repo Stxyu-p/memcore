@@ -36,8 +36,8 @@ def _sync_memcore_antigravity_schema() -> None:
             (target / "instructions.md").write_text(
                 mcp_server.SERVER_INSTRUCTIONS.strip() + "\n", encoding="utf-8"
             )
-    except Exception:
-        pass
+    except Exception as exc:  # install-time nicety; never fail the install
+        print(f"[memcore] antigravity schema sync skipped: {exc}", file=sys.stderr)
 
 
 
@@ -76,8 +76,8 @@ def _sync_memcore_global_skill() -> None:
                 # user-editable and keep their existing write-once behavior.
                 if root == vault_root or not target.exists():
                     target.write_text(skill_md, encoding="utf-8")
-        except Exception:
-            pass
+        except Exception as exc:  # install-time nicety; never fail the install
+            print(f"[memcore] skill sync skipped for {root}: {exc}", file=sys.stderr)
 
 
 

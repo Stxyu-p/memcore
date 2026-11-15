@@ -6,10 +6,8 @@ and diagnostic health audit routines.
 """
 from __future__ import annotations
 
-import json
 import os
 import pathlib
-import sys
 from typing import Any
 
 from . import store

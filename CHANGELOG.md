@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **A malformed timestamp is an error, not an empty result.** SQLite compares
+  timestamps as strings, so `changed_since='yesterday'` matched nothing and a
+  delta sync answered `success: true, count: 0` for a typo; `as_of` behaved the
+  same for point-in-time reads. `as_of` and `changed_since` are now validated as
+  ISO-8601 at the recall boundary (search, history) and rejected with a typed
+  error on both the CLI and the MCP surface.
+- **Install-time failures are reported instead of swallowed.** The setup wizard
+  printed `Store initialized at …` and continued even when initialization raised,
+  and the Antigravity schema / global skill syncs failed silently; all three now
+  warn on stderr.
 - **No command or tool demands an agent identity any more.** `MEMCORE_AGENT` was
   read at import time and defaulted to the literal `"sora"` — a stranger's
   name. A fresh store therefore failed every one of the 22 MCP tools with

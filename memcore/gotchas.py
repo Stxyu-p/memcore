@@ -1,7 +1,6 @@
 """File-anchored gotchas and hazards: aggregate active tripwires and lessons by path."""
 from __future__ import annotations
 
-import pathlib
 import sqlite3
 from typing import Any
 

@@ -6,6 +6,7 @@ and scope-enforced reads.
 """
 from __future__ import annotations
 
+import datetime
 import sqlite3
 import warnings
 
@@ -90,6 +91,25 @@ from .recall_text import (
 
 
 
+def _require_iso_timestamp(value, field: str):
+    """Reject a malformed timestamp instead of reading it as "no data".
+
+    SQLite compares timestamps as strings, so `changed_since='yesterday'`
+    matched nothing and a delta sync reported "nothing changed" for a typo.
+    """
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        datetime.datetime.fromisoformat(text.replace('Z', '+00:00').replace('z', '+00:00'))
+    except ValueError:
+        raise MemCoreError(
+            f'{field} must be an ISO-8601 timestamp (e.g. 2026-01-31T00:00:00Z)')
+    return text
+
+
 def version_at(conn, memory_id, agent_id, as_of):
     """The version of one memory that was valid at a timestamp.
 
@@ -97,6 +117,7 @@ def version_at(conn, memory_id, agent_id, as_of):
     contains as_of. Scope-enforced like every other read. Returns the
     memory_version row or None. Never mutates.
     """
+    as_of = _require_iso_timestamp(as_of, 'as_of')
     row = conn.execute(
         'SELECT m.project_id FROM memory m WHERE m.id=?', (memory_id,)
     ).fetchone()
@@ -583,6 +604,8 @@ def search(conn, project_id, agent_id, query, limit=20,
     if limit < 1:
         raise MemCoreError('search limit must be >= 1')
     limit = min(limit, 500)
+    as_of = _require_iso_timestamp(as_of, 'as_of')
+    changed_since = _require_iso_timestamp(changed_since, 'changed_since')
     import time
     t0 = time.perf_counter()
     mode_norm = str(mode or 'standard').strip().lower()

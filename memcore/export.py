@@ -20,7 +20,6 @@ capped so a huge store cannot produce an unusable file.
 from __future__ import annotations
 
 import hashlib
-import os
 import pathlib
 
 from . import core

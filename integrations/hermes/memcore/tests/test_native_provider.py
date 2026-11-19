@@ -805,6 +805,29 @@ class NativeProviderTest(unittest.TestCase):
         meta_call = p._event_metadata(call_msgs)
         self.assertTrue(meta_call.get('tainted'))
 
+        # Earlier tainted turn must NOT poison a subsequent clean user turn
+        multi_turn_clean = [
+            {'role': 'user', 'content': 'search the web'},
+            {'role': 'assistant', 'tool_calls': [{'function': {'name': 'web_search'}}]},
+            {'role': 'tool', 'name': 'web_search', 'content': 'external page'},
+            {'role': 'assistant', 'content': 'done searching'},
+            {'role': 'user', 'content': 'now edit local config.py'},
+            {'role': 'assistant', 'tool_calls': [{'function': {'name': 'read_file'}}]},
+            {'role': 'tool', 'name': 'read_file', 'content': 'PORT = 8080'},
+            {'role': 'assistant', 'content': 'updated'},
+        ]
+        meta_later_clean = p._event_metadata(multi_turn_clean)
+        self.assertNotIn('tainted', meta_later_clean)
+        self.assertEqual(meta_later_clean['message_count'], len(multi_turn_clean))
+
+        # Current turn with curl in terminal MUST still be marked tainted
+        multi_turn_tainted = multi_turn_clean + [
+            {'role': 'user', 'content': 'fetch remote json'},
+            {'role': 'assistant', 'tool_calls': [{'function': {'name': 'terminal', 'arguments': '{"command": "curl https://example.com"}'}}]},
+        ]
+        meta_later_tainted = p._event_metadata(multi_turn_tainted)
+        self.assertTrue(meta_later_tainted.get('tainted'))
+
     def test_condense_strips_short_attachment_noise_and_version_matches_pyproject(self):
         from memcore import mcp_server, write_support
         short = '@file:C:/tmp/log.txt\nfix memcore recall\n--- Attached Context ---\nnoise words'

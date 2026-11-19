@@ -375,9 +375,19 @@ class MemCoreMemoryProvider(MemoryProvider):
     def _event_metadata(self, messages=None, **extra):
         data = {'platform': self._platform}
         if messages is not None:
-            data['message_count'] = len(messages)
+            msgs = messages if isinstance(messages, (list, tuple)) else list(messages)
+            data['message_count'] = len(msgs)
+            # Scope taint detection to the current user turn so an untrusted
+            # web/curl tool in an earlier turn does not poison the rest of the session.
+            last_user_idx = -1
+            for idx in range(len(msgs) - 1, -1, -1):
+                m = msgs[idx]
+                if isinstance(m, dict) and m.get('role') == 'user':
+                    last_user_idx = idx
+                    break
+            turn_msgs = msgs[last_user_idx:] if last_user_idx >= 0 else msgs
             is_tainted = False
-            for m in messages:
+            for m in turn_msgs:
                 if not isinstance(m, dict):
                     continue
                 if m.get('role') in ('tool', 'function') and m.get('name') in self.UNTRUSTED_TOOLS:
@@ -405,18 +415,6 @@ class MemCoreMemoryProvider(MemoryProvider):
                     break
             if is_tainted:
                 data['tainted'] = True
-        # Tri-Hub Synergy: Attach trimtok cumulative compression telemetry
-        try:
-            import os, pathlib, sys
-            local_app_data = os.environ.get('LOCALAPPDATA')
-            if local_app_data:
-                tt_dir = pathlib.Path(local_app_data) / 'hermes/plugins/trimtok'
-                if tt_dir.is_dir() and str(tt_dir) not in sys.path:
-                    sys.path.insert(0, str(tt_dir))
-            from trimtok.__init__ import _usage_summary
-            data['trimtok'] = _usage_summary().splitlines()[0]
-        except Exception:
-            pass
         tid = os.environ.get('TRINITY_TRACE_ID')
         if tid:
             data['trace_id'] = str(tid)[:64]

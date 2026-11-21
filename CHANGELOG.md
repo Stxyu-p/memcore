@@ -6,6 +6,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Closed-loop skill graduation (`memcore/graduation.py`, `cli_graduation.py`, `memcore graduate`):**
+  Surfaces unhandled high-recall memories, drafts Contract 1 `skill-proof.candidate.v1` JSONL records,
+  and tracks `graduated` / `dismissed` state in a lazily initialized `skill_graduation` table.
+- **Standalone diagnostics (`memcore doctor --json`):** Contract 2 health envelope covering
+  SQLite integrity + WAL header inspection (accurate under `immutable=1` read-only opens),
+  `memory_fts` / `decision_fts` / `tripwire_fts` sync, provenance seals, backups, graduation
+  candidates, and optional Hermes plugin/binding status (`"info"` when unused standalone).
+- **8 new MCP tools (`memcore/mcp_server.py`):** `memory_doctor`, `memory_contradictions`,
+  `memory_decay`, `memory_backup`, `memory_tripwire_arm`, `memory_tripwire_disarm`,
+  `memory_graduation_candidates`, and `memory_graduate` (30 tools total), backed by a read-only
+  `MemCore(readonly=True)` MCP query path.
+
+### Fixed & Hardened
+- **Circular import & Hermes deployment fixes (`cli_support.py`, `integrations/hermes/memcore/native_provider.py`):**
+  Made `mcp_server` import lazy inside `_sync_memcore_antigravity_schema()`, fixed swapped
+  `agent_id`/`project_id` in `native_provider.py`, and forwarded `project_id` to `export_vault`.
+- **Concurrency, scoping & hygiene across core modules (`store.py`, `sleep.py`, `recall.py`, `decision.py`,
+  `topic.py`, `export_project.py`, `vault.py`, `compaction.py`, `write_support.py`, `cli_ops.py`, `recall_text.py`):**
+  Enforced `write_tx` Windows lock retries, private-scope isolation on sleep/recall/triples/decisions,
+  mandatory `seal_sha256` + `tomb-` IDs on project snapshot imports, ISO-8601 `valid_until` timestamps,
+  accurate cascade delete counts in `topic.delete_topic`, externalized `$MEMCORE_ALIASES_FILE`, and
+  safe connection closure on read errors.
+
 ### Fixed
 - **A malformed timestamp is an error, not an empty result.** SQLite compares
   timestamps as strings, so `changed_since='yesterday'` matched nothing and a

@@ -9,7 +9,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 from . import store
-from .write import create_memory, _audit
+from .write import _audit, _now, create_memory
 
 def compact_project_memories(
     conn: sqlite3.Connection,
@@ -72,7 +72,7 @@ def compact_project_memories(
 
     new_ids: list[str] = []
     with store.write_tx(conn):
-        now = conn.execute("SELECT datetime('now')").fetchone()[0]
+        now = _now()
         for key in sorted(partitions, key=lambda k: (sorted(k[0]), k[1], k[2])):
             group = partitions[key]
             topic_set, scope, mtype = key

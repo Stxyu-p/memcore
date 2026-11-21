@@ -268,12 +268,14 @@ def skill_graduation_candidates(
     project_id: str | None = None,
     min_recalls: int = SKILL_GRADUATION_MIN_RECALLS,
     include_content: bool = False,
+    include_handled: bool = False,
 ) -> list[dict[str, Any]]:
     """Identify high-utility accepted project memories eligible to graduate to a Skill.
 
     Inspired by Cognee / MemOS skill-graduation loops, adapted to MemCore's
     zero-daemon governance: surfaces accepted, current, project-scoped memories
-    whose recall_count >= min_recalls (or pinned Golden rules with >= 3 recalls).
+    whose recall_count >= min_recalls (or pinned Golden rules with >= 3 recalls),
+    excluding items already graduated or dismissed in ``skill_graduation``.
     Content is omitted by default so doctor/stats remain strictly content-free.
     """
     try:
@@ -283,6 +285,7 @@ def skill_graduation_candidates(
     pinned_threshold = max(1, min(threshold, 3))
     from .recall import _table_cols
     has_wtu = "when_to_use" in _table_cols(conn, "memory_version")
+    has_grad = store._table_exists(conn, "skill_graduation")
     wtu_col = "v.when_to_use" if has_wtu else "NULL"
     sql = (
         "SELECT m.id, m.project_id, m.type, m.verification, "
@@ -297,6 +300,12 @@ def skill_graduation_candidates(
         "       OR (m.pinned = 1 AND COALESCE(m.recall_count, 0) >= ?)) "
     )
     params: list[Any] = [threshold, pinned_threshold]
+    if has_grad and not include_handled:
+        sql += (
+            "  AND NOT EXISTS (SELECT 1 FROM skill_graduation sg "
+            "                  WHERE sg.memory_id = m.id "
+            "                    AND sg.status IN ('graduated', 'dismissed')) "
+        )
     if project_id:
         sql += "  AND m.project_id = ? "
         params.append(project_id)

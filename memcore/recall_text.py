@@ -1,6 +1,9 @@
 """MemCore recall — query tokenization: fleet aliases, Thai bigrams, FTS5 query building."""
 from __future__ import annotations
 
+import json
+import os
+import pathlib
 import re
 import unicodedata
 
@@ -46,6 +49,51 @@ def _alias_matches(key: str, lowered_query: str) -> bool:
 
 
 
+_ALIASES_FILE_CACHE: tuple[str, int, dict[str, str], bool] = ("", -1, {}, False)
+
+
+def _load_external_aliases() -> tuple[dict[str, str], bool]:
+    global _ALIASES_FILE_CACHE
+    raw_path = os.environ.get("MEMCORE_ALIASES_FILE", "").strip()
+    if not raw_path:
+        return {}, False
+    p = pathlib.Path(raw_path).expanduser()
+    try:
+        mtime = p.stat().st_mtime_ns
+    except OSError:
+        return {}, False
+    if _ALIASES_FILE_CACHE[0] == str(p) and _ALIASES_FILE_CACHE[1] == mtime:
+        return _ALIASES_FILE_CACHE[2], _ALIASES_FILE_CACHE[3]
+    try:
+        payload = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return {}, False
+    replace = False
+    mapping: dict[str, str] = {}
+    if isinstance(payload, dict):
+        if "aliases" in payload and isinstance(payload["aliases"], dict):
+            replace = bool(payload.get("replace", False))
+            raw_map = payload["aliases"]
+        else:
+            raw_map = payload
+        for k, v in raw_map.items():
+            if isinstance(k, str) and isinstance(v, str) and k.strip() and v.strip():
+                mapping[k.strip().lower()] = v.strip()
+    _ALIASES_FILE_CACHE = (str(p), mtime, mapping, replace)
+    return mapping, replace
+
+
+def _effective_aliases() -> dict[str, str]:
+    ext, replace = _load_external_aliases()
+    if replace:
+        return ext
+    if not ext:
+        return _FLEET_ALIASES
+    merged = dict(_FLEET_ALIASES)
+    merged.update(ext)
+    return merged
+
+
 def _expand_aliases(query: str) -> str:
     """Expand known fleet aliases in the raw query before tokenization.
 
@@ -59,7 +107,7 @@ def _expand_aliases(query: str) -> str:
         pass
     q = str(query).lower()
     expansions = []
-    for key, val in _FLEET_ALIASES.items():
+    for key, val in _effective_aliases().items():
         if _alias_matches(key, q):
             expansions.append(val)
     if expansions:

@@ -72,7 +72,7 @@ def export_vault(
     """
     params: list[Any] = []
     if project_id:
-        prof_sql += " AND (m.project_id = ? OR m.scope = 'private')"
+        prof_sql += " AND m.project_id = ?"
         params.append(project_id)
     prof_sql += " ORDER BY m.created_at ASC"
 

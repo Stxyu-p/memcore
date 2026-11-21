@@ -25,19 +25,25 @@ class MemCore:
         project: str = "default",
         agent: str | None = None,
         auto_provision: bool = True,
+        readonly: bool = False,
     ):
         self.db_path = db_path or store.default_db_path()
         self.project = project if isinstance(project, str) and project.strip() else "default"
         self.agent = agent if isinstance(agent, str) and agent.strip() else ""
-        self.conn = store.open_store(self.db_path)
+        self.readonly = bool(readonly)
+        self.conn = (
+            store.open_store_readonly(self.db_path)
+            if self.readonly
+            else store.open_store(self.db_path)
+        )
         if not self.agent:
             self.agent, error = store.implicit_agent_id(self.conn)
             if self.agent is None:
-                if not auto_provision:
+                if self.readonly or not auto_provision:
                     self.conn.close()
                     raise core.MemCoreError(error)
                 self.agent = "default"  # empty store: provisioned below
-        if auto_provision:
+        if auto_provision and not self.readonly:
             # Resolve existing project or insert
             p_row = self.conn.execute(
                 "SELECT id FROM project WHERE id=? OR name=?",

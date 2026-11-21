@@ -888,7 +888,7 @@ def _demote_numeric_mismatch(query, rows, query_tok=None, query_numbers=None,
         content = row[5] if len(row) > 5 else row
         if query_numbers:
             row_numbers = _cd.numbers(content)
-            if row_numbers and not (row_numbers & query_numbers):
+            if _cd._numbers_disagree(query_numbers, row_numbers):
                 demoted.append(row)
                 continue
         # Cheap pre-screen before the token-level check: a row can only fire
@@ -1029,15 +1029,24 @@ def get_memories(conn, project_id, agent_id, memory_ids, *,
             ]
         if include_evidence:
             ev_rows = conn.execute(
-                'SELECT e.id, e.kind, e.locator, e.excerpt '
+                'SELECT e.id, e.kind, e.source_uri, e.source_label, e.authority, '
+                '       el.relation, e.captured_at '
                 'FROM evidence_link el '
                 'JOIN evidence e ON e.id = el.evidence_id '
                 'JOIN memory m ON m.current_version_id = el.memory_version_id '
-                'WHERE m.id = ? ORDER BY e.created_at ASC',
+                'WHERE m.id = ? ORDER BY e.captured_at ASC',
                 (mid,),
             ).fetchall()
             item['evidence'] = [
-                {'id': er[0], 'kind': er[1], 'locator': er[2], 'excerpt': er[3]}
+                {
+                    'id': er[0],
+                    'kind': er[1],
+                    'source_uri': er[2],
+                    'source_label': er[3],
+                    'authority': er[4],
+                    'relation': er[5],
+                    'captured_at': er[6],
+                }
                 for er in ev_rows
             ]
         by_id[mid] = item
@@ -1152,16 +1161,26 @@ def query_triples(conn, project_id: str, subject: str | None = None,
         WHERE m.project_id = ?
     """
     params = [project_id]
+    if scope == 'private' and agent_id is None:
+        return []
     if scope is not None:
         query += " AND m.scope = ?"
         params.append(scope)
-    if scope == 'private' and agent_id is None:
-        return []
-    if scope == 'private':
-        query += " AND m.owner_agent_id = ?"
-        params.append(agent_id)
+        if scope == 'private':
+            query += " AND m.owner_agent_id = ?"
+            params.append(agent_id)
+    else:
+        if agent_id is not None:
+            query += " AND (m.scope = 'project' OR (m.scope = 'private' AND m.owner_agent_id = ?))"
+            params.append(agent_id)
+        else:
+            query += " AND m.scope = 'project'"
     if active_only:
-        query += " AND m.lifecycle NOT IN ('rejected', 'disabled', 'superseded') AND m.current_version_id = mt.version_id"
+        query += (
+            " AND m.lifecycle NOT IN ('rejected', 'disabled', 'superseded') "
+            "AND m.current_version_id = mt.version_id "
+            "AND " + _recall_tombstone_guard('m')
+        )
     if subject is not None:
         query += " AND mt.subject = ?"
         params.append(subject)
@@ -1238,7 +1257,9 @@ def list_memories(conn, project_id, agent_id, *, scope=None, lifecycle=None,
         '       m.updated_at, '
         '       EXISTS(SELECT 1 FROM tombstone t WHERE '
         '              t.claim_fingerprint=m.claim_fingerprint '
-        '              AND t.overridden_by IS NULL) AS tomb, '
+        '              AND t.overridden_by IS NULL '
+        "              AND (t.scope = 'global' OR t.scope = m.project_id "
+        "                   OR t.scope = 'private:' || m.project_id || ':' || m.owner_agent_id)) AS tomb, "
         '       v.content '
         'FROM memory m '
         'JOIN memory_version v ON v.id=m.current_version_id AND v.memory_id=m.id '
@@ -1277,11 +1298,13 @@ def get_memory_detail(conn, project_id, agent_id, memory_id):
         return None
     if m[2] == 'private' and m[3] != agent_id:
         return None
+    has_wtu = 'when_to_use' in _table_cols(conn, 'memory_version')
+    wtu_expr = 'when_to_use' if has_wtu else 'NULL'
     v = conn.execute(
-        'SELECT id, content, reason, created_by_agent_id, created_at, '
-        '       validated_at, valid_from, valid_until, supersedes_version_id, '
-        '       source_hash, source_commit, source_file, when_to_use '
-        'FROM memory_version WHERE id = ?', (m[8],)
+        f'SELECT id, content, reason, created_by_agent_id, created_at, '
+        f'       validated_at, valid_from, valid_until, supersedes_version_id, '
+        f'       source_hash, source_commit, source_file, {wtu_expr} '
+        f'FROM memory_version WHERE id = ?', (m[8],)
     ).fetchone()
     versions = conn.execute(
         'SELECT id, valid_from, valid_until, supersedes_version_id, '
@@ -1292,7 +1315,9 @@ def get_memory_detail(conn, project_id, agent_id, memory_id):
     tombstones = conn.execute(
         'SELECT id, scope, reason, created_at FROM tombstone '
         'WHERE claim_fingerprint = ? AND overridden_by IS NULL '
-        'ORDER BY created_at DESC', (m[13],)
+        "  AND (scope = 'global' OR scope = ? OR scope = ?) "
+        'ORDER BY created_at DESC',
+        (m[13], project_id, f'private:{project_id}:{m[3]}'),
     ).fetchall()
     triples = conn.execute(
         'SELECT subject, predicate, object FROM memory_triple '

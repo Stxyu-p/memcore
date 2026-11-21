@@ -374,6 +374,9 @@ def open_store(db_path: str, check_same_thread: bool = True) -> sqlite3.Connecti
                 time.sleep(0.05)
         conn.execute('PRAGMA foreign_keys = ON')
         conn.execute('PRAGMA synchronous = NORMAL')
+        conn.execute('PRAGMA temp_store = MEMORY')
+        conn.execute('PRAGMA journal_size_limit = 8388608')
+        conn.execute('PRAGMA wal_autocheckpoint = 200')
         _register_math_functions(conn)
         try:
             apply_migrations(conn)
@@ -406,12 +409,35 @@ def _open_existing_connection(db_path: str, *, readonly: bool,
     if not p.is_file():
         raise StoreError(f'store does not exist or is not a file: {p}')
     mode = 'ro' if readonly else 'rw'
+    conn = None
     try:
-        conn = sqlite3.connect(
-            p.as_uri() + f'?mode={mode}', uri=True, timeout=10,
-            isolation_level=None, check_same_thread=check_same_thread
-        )
+        try:
+            conn = sqlite3.connect(
+                p.as_uri() + f'?mode={mode}', uri=True, timeout=10,
+                isolation_level=None, check_same_thread=check_same_thread
+            )
+            conn.execute('PRAGMA schema_version')
+        except sqlite3.OperationalError as e:
+            msg = str(e).lower()
+            if readonly and any(tok in msg for tok in ('readonly', 'read-only', 'permission', 'attempt to write', 'unable to open')):
+                if conn is not None:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                    conn = None
+                conn = sqlite3.connect(
+                    p.as_uri() + '?mode=ro&immutable=1', uri=True, timeout=10,
+                    isolation_level=None, check_same_thread=check_same_thread
+                )
+            else:
+                raise
     except Exception as e:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
         if isinstance(e, StoreError):
             raise
         raise StoreError(f'failed to open store at {p}: {e}') from e
@@ -489,10 +515,11 @@ def apply_migrations(conn):
     known = [ver for ver, _ in MIGRATIONS]
     if '0018_memory_embedding' in known and v in known and known.index(v) >= known.index('0018_memory_embedding'):
         _ensure_column(conn, 'memory_version', 'when_to_use', 'TEXT')
-    try:
-        conn.executescript(_TRIPWIRE_REGISTRY)
-    except Exception:
-        pass
+    if not _table_exists(conn, 'tripwire'):
+        try:
+            conn.executescript(_TRIPWIRE_REGISTRY)
+        except Exception:
+            pass
     _invalidate_core_schema_caches()
 
 
@@ -526,7 +553,7 @@ def write_tx(conn: sqlite3.Connection, manage: bool = True, max_retries: int = 5
         try:
             yield
             conn.execute(f"RELEASE {sp_name}")
-        except Exception:
+        except BaseException:
             try:
                 conn.execute(f"ROLLBACK TO {sp_name}")
                 conn.execute(f"RELEASE {sp_name}")
@@ -535,13 +562,14 @@ def write_tx(conn: sqlite3.Connection, manage: bool = True, max_retries: int = 5
             raise
         return
 
-    # Begin immediate with jittered backoff on locked database
+    # Begin immediate with jittered backoff on locked/busy database
     for attempt in range(max(1, max_retries)):
         try:
             conn.execute("BEGIN IMMEDIATE")
             break
         except sqlite3.OperationalError as e:
-            if "locked" in str(e).lower() and attempt < max_retries - 1:
+            msg = str(e).lower()
+            if ("locked" in msg or "busy" in msg) and attempt < max_retries - 1:
                 time.sleep(random.uniform(0.005, 0.040) * (attempt + 1))
                 continue
             raise
@@ -549,7 +577,7 @@ def write_tx(conn: sqlite3.Connection, manage: bool = True, max_retries: int = 5
     try:
         yield
         conn.execute("COMMIT")
-    except Exception:
+    except BaseException:
         try:
             conn.execute("ROLLBACK")
         except sqlite3.OperationalError:
@@ -1013,6 +1041,20 @@ def _decision_fts_sync_report(conn) -> dict:
             'in_sync': fts_rows == dec_rows}
 
 
+def _tripwire_fts_sync_report(conn) -> dict:
+    """Tripwire FTS rowid count vs tripwire count; in_sync is the health contract."""
+    if not _table_exists(conn, 'tripwire') or not _table_exists(conn, 'tripwire_fts'):
+        return {'available': False, 'fts_rows': 0, 'tripwire_rows': 0, 'in_sync': True}
+    fts_rows = conn.execute('SELECT COUNT(*) FROM tripwire_fts').fetchone()[0]
+    tw_rows = conn.execute('SELECT COUNT(*) FROM tripwire').fetchone()[0]
+    return {
+        'available': True,
+        'fts_rows': fts_rows,
+        'tripwire_rows': tw_rows,
+        'in_sync': fts_rows == tw_rows,
+    }
+
+
 def _fts_sync_report(conn) -> dict:
     """FTS rowid count vs version count; in_sync is the health contract."""
     fts_rows = conn.execute(
@@ -1058,6 +1100,18 @@ def _idempotency_violation_count(conn) -> int:
 
 
 
+def _header_journal_mode(path: pathlib.Path) -> str | None:
+    """Read SQLite header bytes 18-19 directly when immutable=1 masks PRAGMA journal_mode."""
+    try:
+        with open(path, 'rb') as fh:
+            hdr = fh.read(20)
+    except OSError:
+        return None
+    if len(hdr) >= 20 and hdr[:16] == b'SQLite format 3\x00' and hdr[18] == 2 and hdr[19] == 2:
+        return 'wal'
+    return None
+
+
 def inspect_storage_health(conn, db_path) -> dict:
     """Storage-layer health report for one open store (doctor's deep seam).
 
@@ -1068,13 +1122,15 @@ def inspect_storage_health(conn, db_path) -> dict:
     adapter decides which findings gate the exit status.
     """
     path = pathlib.Path(str(db_path)).expanduser()
+    journal_mode = conn.execute('PRAGMA journal_mode').fetchone()[0].lower()
+    if journal_mode != 'wal' and path.is_file() and _header_journal_mode(path) == 'wal':
+        journal_mode = 'wal'
     return {
         'integrity_check': conn.execute(
             'PRAGMA integrity_check').fetchone()[0],
         'foreign_key_violations': len(
             conn.execute('PRAGMA foreign_key_check').fetchall()),
-        'journal_mode': conn.execute(
-            'PRAGMA journal_mode').fetchone()[0].lower(),
+        'journal_mode': journal_mode,
         'wal_file': {
             'exists': path.with_suffix(path.suffix + '-wal').exists(),
             'shm_file': path.with_suffix(path.suffix + '-shm').exists(),
@@ -1085,6 +1141,7 @@ def inspect_storage_health(conn, db_path) -> dict:
             _current_version_ownership_violations(conn),
         'fts_index': _fts_sync_report(conn),
         'decision_fts_index': _decision_fts_sync_report(conn),
+        'tripwire_fts_index': _tripwire_fts_sync_report(conn),
         'migration_locks': check_migration_lock(conn) or 'none',
         'backups': verify_backups(str(db_path)),
         'provenance': verify_all_seals(conn),

@@ -4,12 +4,12 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from . import store
+from .cli_support import _open, _open_readonly
 from .topic import create_topic, delete_topic, get_topic, list_topics, update_topic
 
 
-def _open(args: Any):
-    return store.open_store(args.db)
+def _open_write(args: Any):
+    return _open(args)
 
 
 def _print_topic(t: dict[str, Any], json_out: bool = False) -> None:
@@ -23,7 +23,7 @@ def _print_topic(t: dict[str, Any], json_out: bool = False) -> None:
 
 
 def cmd_topic_create(args):
-    conn = _open(args)
+    conn = _open_write(args)
     try:
         t = create_topic(
             conn,
@@ -37,7 +37,7 @@ def cmd_topic_create(args):
 
 
 def cmd_topic_list(args):
-    conn = _open(args)
+    conn = _open_readonly(args)
     try:
         topics = list_topics(conn, parent_id=args.parent_id)
         if args.json:
@@ -50,7 +50,7 @@ def cmd_topic_list(args):
 
 
 def cmd_topic_show(args):
-    conn = _open(args)
+    conn = _open_readonly(args)
     try:
         t = get_topic(conn, args.topic_id)
         if t is None:

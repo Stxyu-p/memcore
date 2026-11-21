@@ -400,7 +400,7 @@ def prune_journal(conn, days=30, statuses=('ignored', 'processed'), project_id=N
     placeholders = ','.join('?' for _ in statuses)
     sql = (
         f'SELECT id FROM ingest_event '
-        f'WHERE status IN ({placeholders}) AND created_at <= ?'
+        f'WHERE status IN ({placeholders}) AND datetime(created_at) <= datetime(?)'
     )
     params = list(statuses) + [cutoff]
     if project_id is not None:

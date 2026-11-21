@@ -236,18 +236,9 @@ def _export_config_candidates():
 
 
 def _default_export_binding():
-    """Best-effort (project, agent) for an export with no flags.
-
-    Reads the memcore plugin settings straight out of config.yaml with the stdlib
-    yaml-free reader the rest of the CLI already uses, and never imports
-    hermes_cli. Measured: `from hermes_cli.config import load_config` costs
-    3.7 seconds on this machine because it drags in httpx, rich and asyncio —
-    which would make a 17ms command take four seconds and would put an HTTP
-    client on the import path of a daemonless, offline engine.
-    """
-    project = agent = None
-    # The active profile is a HERMES_HOME concern, not a hermes_cli import:
-    # pulling hermes_cli.profiles in cost another 82ms and its own http.client.
+    """Best-effort (project, agent) for an export with no flags."""
+    project = os.environ.get("MEMCORE_PROJECT") or None
+    agent = os.environ.get("MEMCORE_AGENT") or None
     for path in _export_config_candidates():
         if not path.is_file():
             continue
@@ -257,11 +248,11 @@ def _default_export_binding():
             continue
         settings = (((cfg.get("plugins") or {}).get("entries") or {})
                     .get("memcore", {}).get("settings") or {})
-        project = settings.get("default_project") or project
-        agent = settings.get("agent_name") or agent
+        project = project or settings.get("default_project")
+        agent = agent or settings.get("agent_name")
         if project and agent:
             break
-    return project, agent
+    return project or "default", agent
 
 
 
@@ -638,32 +629,40 @@ def _remove_stale_sidecars(db_path):
 
 def cmd_vault_export(args):
     conn = _open(args)
-    project_id = getattr(args, 'project', None)
-    vault_path = getattr(args, 'path', '~/.memcore/vault')
-    from .vault import export_vault
-    stats = export_vault(conn, vault_path, project_id=project_id)
-    _out(f"Exported to {vault_path}: {stats['files_written']} files ({stats['wiki_memories']} wiki, {stats['profile_memories']} profile, {stats['decisions']} decisions, {stats['tombstones']} tombstones)")
+    try:
+        project_id = getattr(args, 'project', None)
+        vault_path = getattr(args, 'path', '~/.memcore/vault')
+        from .vault import export_vault
+        stats = export_vault(conn, vault_path, project_id=project_id)
+        _out(f"Exported to {vault_path}: {stats['files_written']} files ({stats['wiki_memories']} wiki, {stats['profile_memories']} profile, {stats['decisions']} decisions, {stats['tombstones']} tombstones)")
+    finally:
+        conn.close()
 
 
 def cmd_vault_sync(args):
     conn = _open(args)
-    project_id = _project_or_exit(conn, getattr(args, 'project', None))
-    agent_id, _ = _agent_identity_or_exit(conn, getattr(args, 'agent', None))
-    vault_path = getattr(args, 'path', '~/.memcore/vault')
-    from .vault import import_vault
-    stats = import_vault(conn, vault_path, agent_id=str(agent_id), project_id=str(project_id))
-    _out(f"Synced from {vault_path}: {stats['memories_superseded']} superseded, {stats['memories_created']} created, {stats['unchanged']} unchanged")
+    try:
+        project_id = _project_or_exit(conn, getattr(args, 'project', None))
+        agent_id, _ = _agent_identity_or_exit(conn, getattr(args, 'agent', None))
+        vault_path = getattr(args, 'path', '~/.memcore/vault')
+        from .vault import import_vault
+        stats = import_vault(conn, vault_path, agent_id=str(agent_id), project_id=str(project_id))
+        _out(f"Synced from {vault_path}: {stats['memories_superseded']} superseded, {stats['memories_created']} created, {stats['unchanged']} unchanged")
+    finally:
+        conn.close()
 
 
 def cmd_sleep(args):
-
     conn = _open(args)
-    project_id = _project_or_exit(conn, getattr(args, 'project', None))
-    agent_id, _ = _agent_identity_or_exit(conn, getattr(args, 'agent', None))
-    vault_path = getattr(args, 'vault', '~/.memcore/vault')
-    from .sleep import consolidate_memories
-    stats = consolidate_memories(conn, agent_id=str(agent_id), project_id=str(project_id), vault_dir=vault_path)
-    _out(f"Sleep metabolism complete: {stats['clusters_consolidated']} clusters consolidated, {stats['memories_superseded']} memories superseded, {stats['master_records_created']} master records created.")
+    try:
+        project_id = _project_or_exit(conn, getattr(args, 'project', None))
+        agent_id, _ = _agent_identity_or_exit(conn, getattr(args, 'agent', None))
+        vault_path = getattr(args, 'vault', '~/.memcore/vault')
+        from .sleep import consolidate_memories
+        stats = consolidate_memories(conn, agent_id=str(agent_id), project_id=str(project_id), vault_dir=vault_path)
+        _out(f"Sleep metabolism complete: {stats['clusters_consolidated']} clusters consolidated, {stats['memories_superseded']} memories superseded, {stats['master_records_created']} master records created.")
+    finally:
+        conn.close()
 
 
 def cmd_rebuild(args):

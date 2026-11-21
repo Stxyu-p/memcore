@@ -62,6 +62,13 @@ from .cli_trading import (
 )
 
 from .cli_gotchas import cmd_gotchas
+from .cli_graduation import (
+    cmd_graduate_apply,
+    cmd_graduate_dismiss,
+    cmd_graduate_draft,
+    cmd_graduate_export,
+    cmd_graduate_list,
+)
 
 from .cli_memory import (
     cmd_remember,
@@ -678,9 +685,53 @@ def main(argv=None):
     p.add_argument('--agent', help='agent id')
     p.set_defaults(func=cmd_rebuild)
 
+    p = sub.add_parser('graduate', help='skill graduation candidates and export pipeline', parents=[common])
+    gsub = p.add_subparsers(dest='graduate_cmd', required=True)
+    gl = gsub.add_parser('list', help='list high-recall memories ready for skill graduation', parents=[common])
+    gl.add_argument('--project', default=None, help='optional project id or name filter')
+    gl.add_argument('--min-recalls', type=int, default=5)
+    gl.add_argument('--include-content', action='store_true')
+    gl.add_argument('--include-handled', action='store_true')
+    gl.add_argument('--limit', type=int, default=50)
+    gl.add_argument('--json', action='store_true')
+    gl.set_defaults(func=cmd_graduate_list)
+
+    gd = gsub.add_parser('draft', help='draft a skill-proof.candidate.v1 payload for one memory', parents=[common])
+    gd.add_argument('memory_id')
+    gd.add_argument('--project', default=None)
+    gd.add_argument('--slug', default=None)
+    gd.add_argument('--category', default=None)
+    gd.add_argument('--json', action='store_true')
+    gd.set_defaults(func=cmd_graduate_draft)
+
+    ge = gsub.add_parser('export', help='export candidates as skill-proof.candidate.v1 JSONL', parents=[common])
+    ge.add_argument('--project', default=None)
+    ge.add_argument('--ids', default=None, help='comma-separated memory ids to export')
+    ge.add_argument('--min-recalls', type=int, default=5)
+    ge.add_argument('--format', choices=['candidate-jsonl'], default='candidate-jsonl')
+    ge.add_argument('--output', default=None)
+    ge.set_defaults(func=cmd_graduate_export)
+
+    ga = gsub.add_parser('apply', help='mark a memory as graduated to a skill', parents=[common])
+    ga.add_argument('memory_id')
+    ga.add_argument('--slug', required=True)
+    ga.add_argument('--skill-path', default=None)
+    ga.add_argument('--project', required=True)
+    ga.add_argument('--agent', default=None)
+    ga.add_argument('--reason', default=None)
+    ga.set_defaults(func=cmd_graduate_apply)
+
+    gm = gsub.add_parser('dismiss', help='dismiss a candidate from graduation (e.g. static fact)', parents=[common])
+    gm.add_argument('memory_id')
+    gm.add_argument('--reason', required=True)
+    gm.add_argument('--project', required=True)
+    gm.add_argument('--agent', default=None)
+    gm.set_defaults(func=cmd_graduate_dismiss)
+
     p = sub.add_parser('doctor', help='integrity + drift checks', parents=[common])
     p.add_argument('--skip-binding-check', action='store_true',
                    help='skip Hermes config binding drift checks (useful for test/staging stores)')
+    p.add_argument('--json', action='store_true', help='emit unified doctor JSON envelope')
     p.set_defaults(func=cmd_doctor)
 
     def _cmd_install(a):
@@ -702,6 +753,10 @@ def main(argv=None):
                         )
                 finally:
                     conn.close()
+                bstat = store.verify_backups(str(a.db))
+                if bstat.get('snapshot_count', 0) == 0:
+                    snap_path = store.backup_store(str(a.db))
+                    print(f"[MemCore Setup Wizard] Initial recovery snapshot created at {snap_path}")
                 print(f"[MemCore Setup Wizard] Store initialized at {a.db} (WAL + FTS5 + default bindings ready)")
             except Exception as exc:
                 print(f"[MemCore Setup Wizard] store initialization failed: {exc}",

@@ -17,6 +17,7 @@ from typing import Any
 from . import store
 from . import decision
 from .write import create_memory, fingerprint, MemCoreError
+from .write_support import _new_id, _now
 
 SNAPSHOT_VERSION = 1
 
@@ -186,8 +187,8 @@ def import_project_snapshot(
     expected_seal = header.get("seal_sha256")
     actual_seal = hashlib.sha256(content_payload).hexdigest()
 
-    if expected_seal and actual_seal != expected_seal:
-        raise MemCoreError(f"Snapshot seal mismatch: expected {expected_seal}, got {actual_seal}")
+    if not expected_seal or actual_seal != expected_seal:
+        raise MemCoreError(f"Snapshot seal missing or mismatch: expected {expected_seal!r}, got {actual_seal!r}")
 
     imported_memories = 0
     imported_decisions = 0
@@ -238,10 +239,12 @@ def import_project_snapshot(
                 if cur.fetchone():
                     continue
 
-                t_id = f"tomb_{uuid.uuid4().hex[:12]}"
+                t_id = _new_id("tomb")
+                raw_scope = str(item.get("scope") or "").strip()
+                t_scope = "global" if raw_scope == "global" else project_id
                 conn.execute(
-                    "INSERT INTO tombstone(id, claim_fingerprint, scope, reason, created_at) VALUES (?, ?, ?, ?, datetime('now'))",
-                    (t_id, fp, item["scope"], item["reason"])
+                    "INSERT INTO tombstone(id, claim_fingerprint, scope, reason, created_at) VALUES (?, ?, ?, ?, ?)",
+                    (t_id, fp, t_scope, item["reason"], _now())
                 )
                 imported_tombstones += 1
 

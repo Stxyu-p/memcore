@@ -264,8 +264,8 @@ class MemCoreMemoryProvider(MemoryProvider):
                     pass
             from memcore.sleep import consolidate_memories
             from memcore.vault import export_vault
-            consolidate_memories(conn, self._project_id, self._agent_id, vault_dir=str(vault_dir))
-            export_vault(conn, str(vault_dir))
+            consolidate_memories(conn, self._agent_id, self._project_id, vault_dir=str(vault_dir))
+            export_vault(conn, str(vault_dir), project_id=self._project_id)
             marker.write_text(str(now), encoding='utf-8')
         except Exception:
             pass

@@ -6,6 +6,7 @@ import re
 import sqlite3
 from typing import Any
 
+from memcore import store
 from memcore import write as _write
 
 
@@ -71,13 +72,17 @@ def consolidate_memories(
     }
 
     sql = """
-        SELECT m.id, v.content, m.scope, m.type, m.lifecycle
+        SELECT m.id, v.content, m.scope, m.type, m.lifecycle, m.current_version_id
         FROM memory m
         JOIN memory_version v ON m.current_version_id = v.id
-        WHERE m.lifecycle = 'accepted' AND m.project_id = ?
+        WHERE m.lifecycle = 'accepted'
+          AND m.project_id = ?
+          AND m.pinned = 0
+          AND m.critical = 0
+          AND (m.scope = 'project' OR m.owner_agent_id = ?)
         ORDER BY m.created_at ASC
     """
-    rows = conn.execute(sql, (project_id,)).fetchall()
+    rows = conn.execute(sql, (project_id, agent_id)).fetchall()
 
     # Partition rows by (topic set, scope, type) so consolidation never merges
     # across knowledge domains or visibility classes. Memories with no topic
@@ -114,18 +119,37 @@ def consolidate_memories(
         master_content = f"{topic}:\n" + "\n".join(bullets)
         first_scope = cluster[0][2]
         first_type = cluster[0][3]
+        now = _write._now()
 
-        m_master, _ = _write.create_memory(
-            conn, project_id, agent_id, master_content,
-            scope=first_scope, memory_type=first_type, lifecycle="accepted"
-        )
+        with store.write_tx(conn):
+            m_master, _ = _write.create_memory(
+                conn, project_id, agent_id, master_content,
+                scope=first_scope, memory_type=first_type, lifecycle="accepted",
+                _manage_transaction=False,
+            )
 
-        for r in cluster:
-            mid = r[0]
-            conn.execute("UPDATE memory SET lifecycle = 'superseded' WHERE id = ?", (mid,))
-            stats["memories_superseded"] += 1
+            for r in cluster:
+                mid = r[0]
+                ver_id = r[5] if len(r) > 5 else None
+                if ver_id:
+                    conn.execute(
+                        "UPDATE memory_version SET valid_until = ? WHERE id = ? AND valid_until IS NULL",
+                        (now, ver_id),
+                    )
+                conn.execute(
+                    "UPDATE memory SET lifecycle = 'superseded', updated_at = ? WHERE id = ?",
+                    (now, mid),
+                )
+                _write._audit(
+                    conn,
+                    "sleep-consolidate",
+                    agent_id,
+                    mid,
+                    project_id,
+                    {"master_id": m_master, "topic": topic},
+                )
+                stats["memories_superseded"] += 1
 
-        conn.commit()
         stats["clusters_consolidated"] += 1
         stats["master_records_created"] += 1
         stats["consolidated_records"].append({

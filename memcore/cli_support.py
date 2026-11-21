@@ -4,7 +4,7 @@ import os
 import pathlib
 import sys
 
-from . import mcp_server, store
+from . import store
 
 from .mcp_install import ServerSpec
 
@@ -18,6 +18,7 @@ def _memcore_server_spec() -> ServerSpec:
 
 def _sync_memcore_antigravity_schema() -> None:
     try:
+        from . import mcp_server
         ag_mcp = pathlib.Path.home() / ".gemini" / "antigravity-cli" / "mcp"
         if not ag_mcp.parent.is_dir():
             return
@@ -50,20 +51,21 @@ def _sync_memcore_global_skill() -> None:
         "  promoting, superseding, and auditing canonical project facts and architectural decisions across agent sessions.\n"
         "---\n\n"
         "# MemCore — Governed Bitemporal Memory\n\n"
-        "MemCore provides governed project memory across agent sessions with 13 MCP tools:\n"
+        "MemCore provides governed project memory across agent sessions via MCP tools including:\n"
         "`memory_remember`, `memory_search`, `memory_list`, `memory_get`, `memory_promote`, `memory_supersede`,\n"
-        "`memory_reject`, `memory_feedback`, `memory_review_queue`, `memory_review_decide`, `memory_status`,\n"
-        "`memory_gotchas`, and `memory_tripwire_check`.\n"
+        "`memory_reject`, `memory_feedback`, `memory_review_queue`, `memory_review_decide`, `memory_triple_query`,\n"
+        "`memory_status`, `memory_doctor`, `memory_gotchas`, `memory_tripwire_check`, `memory_graduation_candidates`, and `memory_graduate`.\n"
         "\n"
-        "**Surface note:** those thirteen are the **MCP server** tools (Codex CLI, Claude Code, Antigravity / Gemini CLI). "
-        "In **Hermes**, memcore is the native memory provider (`memory.provider: memcore`), not an MCP server — eight "
-        "tools are exposed natively under the same names (`memory_remember` … `memory_review_decide`), with no "
-        "`memory_get` and no `memory_status`.\n"
+        "**Surface note:** when running inside **Hermes**, memcore is the native memory provider (`memory.provider: memcore`), "
+        "exposing the native memory tools (`memory_remember` … `memory_review_decide`). Outside Hermes, call the MCP server or `memcore` CLI directly.\n"
     )
-    vault_root = pathlib.Path.home() / ".skill-proof" / "skills"
+    agents_root = pathlib.Path.home() / ".agents" / "skills"
+    legacy_root = pathlib.Path.home() / ".skill-proof" / "skills"
+    vault_root = agents_root if agents_root.is_dir() else legacy_root
     for root in (
         vault_root,
-        pathlib.Path.home() / ".agents" / "skills",
+        legacy_root,
+        agents_root,
         pathlib.Path.home() / ".gemini" / "config" / "skills",
     ):
         try:
@@ -137,11 +139,11 @@ def _is_network_path(path):
 
 
 def _hermes_roots():
-    """Candidate Hermes home roots, most-specific first (env > LOCALAPPDATA > ~)."""
-    roots = []
+    """Candidate Hermes home roots (explicit HERMES_HOME stays hermetic)."""
     env_home = os.environ.get('HERMES_HOME')
     if env_home:
-        roots.append(pathlib.Path(env_home).expanduser())
+        return [pathlib.Path(env_home).expanduser()]
+    roots = []
     local = os.environ.get('LOCALAPPDATA')
     if local:
         roots.append(pathlib.Path(local) / 'hermes')

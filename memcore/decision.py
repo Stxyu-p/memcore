@@ -134,12 +134,14 @@ def get_decision(conn: sqlite3.Connection, decision_id: str, agent_id: str) -> d
     project_id = row[0]
     if _require_membership(conn, project_id, agent_id) is None:
         raise PermissionDenied("not a member of project")
-    cols = _table_cols(conn, "decision")
+    cols = sorted(_table_cols(conn, "decision"))
     sel = ", ".join(cols)
     r = conn.execute(f"SELECT {sel} FROM decision WHERE id=?", (decision_id,)).fetchone()
     if r is None:
         return None
     out = dict(zip(cols, r))
+    if out.get("scope") == "private" and out.get("owner_agent_id") != agent_id:
+        return None
     if out.get("options"):
         try:
             out["options"] = json.loads(out["options"])
@@ -165,10 +167,10 @@ def recall_decisions(
 ) -> list[dict[str, Any]]:
     """Recall decisions for a project, optionally filtered by query/status/lifecycle."""
     _require_membership(conn, project_id, agent_id)
-    cols = _table_cols(conn, "decision")
+    cols = sorted(_table_cols(conn, "decision"))
     sel = ", ".join(f"d.{c}" for c in cols)
-    params: list[Any] = [project_id]
-    where = ["d.project_id = ?"]
+    params: list[Any] = [project_id, agent_id]
+    where = ["d.project_id = ?", "(d.scope = 'project' OR d.owner_agent_id = ?)"]
     if status is not None:
         where.append("d.status = ?")
         params.append(status)
@@ -177,17 +179,23 @@ def recall_decisions(
         params.append(lifecycle)
 
     if query and query.strip():
-        # FTS match
-        fts_rows = conn.execute(
-            """SELECT rowid FROM decision_fts WHERE decision_fts MATCH ?""",
-            (query.strip(),),
-        ).fetchall()
-        rowids = [r[0] for r in fts_rows]
-        if not rowids:
-            return []
-        placeholders = ",".join("?" * len(rowids))
-        where.append(f"d.rowid IN ({placeholders})")
-        params.extend(rowids)
+        from .recall_text import _fts_query
+        match_expr = _fts_query(query.strip())
+        if match_expr:
+            fts_rows = conn.execute(
+                """SELECT rowid FROM decision_fts WHERE decision_fts MATCH ?""",
+                (match_expr,),
+            ).fetchall()
+            rowids = [r[0] for r in fts_rows]
+            if not rowids:
+                return []
+            placeholders = ",".join("?" * len(rowids))
+            where.append(f"d.rowid IN ({placeholders})")
+            params.extend(rowids)
+        else:
+            q_lower = query.strip().lower()
+            where.append("(instr(lower(d.title), ?) > 0 OR instr(lower(d.rationale), ?) > 0)")
+            params.extend([q_lower, q_lower])
 
     sql = f"SELECT {sel} FROM decision d WHERE " + " AND ".join(where) + " ORDER BY d.created_at DESC LIMIT ?"
     params.append(int(limit))
@@ -230,12 +238,14 @@ def supersede_decision(
 ) -> str:
     """Create a new decision that supersedes an old one. Returns new decision id."""
     row = conn.execute(
-        "SELECT project_id, scope FROM decision WHERE id=?", (old_decision_id,)
+        "SELECT project_id, scope, owner_agent_id FROM decision WHERE id=?", (old_decision_id,)
     ).fetchone()
     if row is None:
         raise NotFound(f"decision not found: {old_decision_id}")
-    project_id, scope = row
+    project_id, scope, owner_agent_id = row
     _require_membership(conn, project_id, agent_id)
+    if scope == "private" and owner_agent_id != agent_id:
+        raise PermissionDenied("cannot supersede another agent's private decision")
     new_id = create_decision(
         conn, project_id, agent_id, new_title, new_rationale,
         scope=scope, supersedes_id=old_decision_id, **kwargs,

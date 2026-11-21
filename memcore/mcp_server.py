@@ -30,11 +30,11 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 try:
-    from . import core, gotchas, ingest, progressive, store, tripwire
+    from . import cli_doctor, core, gotchas, graduation, ingest, progressive, store, tripwire
     from .client import MemCore
     from .write_support import ContradictionHold, __version__ as _PKG_VERSION
 except ImportError:
-    from memcore import core, gotchas, ingest, progressive, store, tripwire  # type: ignore
+    from memcore import cli_doctor, core, gotchas, graduation, ingest, progressive, store, tripwire  # type: ignore
     from memcore.client import MemCore  # type: ignore
     from memcore.write_support import ContradictionHold, __version__ as _PKG_VERSION  # type: ignore
 
@@ -71,7 +71,7 @@ def _resolve_default_project() -> str:
                             return val
     except Exception:
         pass
-    return "shared-platform"
+    return "default"
 
 
 DEFAULT_PROJECT = _resolve_default_project()
@@ -549,6 +549,120 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "memory_doctor",
+        "description": "Run standalone storage, FTS5, governance, provenance, backup, and journal diagnostics.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "skip_binding_check": {"type": "boolean", "description": "Skip Hermes config binding checks (default: false)"},
+                "project": {"type": "string", "description": f"Project namespace (default: {DEFAULT_PROJECT})"},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "memory_contradictions",
+        "description": "Scan a project for disagreeing active claims (polarity, numeric, or exclusive choice).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": {"type": "string", "description": f"Project namespace (default: {DEFAULT_PROJECT})"},
+                "limit": {"type": "integer", "description": "Max candidate pairs (default: 50)"},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "memory_decay",
+        "description": "Scan or apply freshness decay transitions (current -> aging -> stale; dry-run by default).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "aging_days": {"type": "integer", "description": "Days before current becomes aging (default: 30)"},
+                "stale_days": {"type": "integer", "description": "Days before aging becomes stale (default: 90)"},
+                "apply": {"type": "boolean", "description": "Apply decay updates instead of dry-run (default: false)"},
+                "project": {"type": "string", "description": f"Project namespace (default: {DEFAULT_PROJECT})"},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "memory_backup",
+        "description": "Create an integrity-checked SQLite online backup snapshot for disaster recovery.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "keep": {"type": "integer", "description": "Newest managed snapshots to retain (default: 14)"},
+                "project": {"type": "string", "description": f"Project namespace (default: {DEFAULT_PROJECT})"},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "memory_tripwire_arm",
+        "description": "Arm a tripwire hazard trap against a recurring error pattern or failed action.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "error_pattern": {"type": "string", "description": "Normalized error substring or signature"},
+                "failed_action": {"type": "string", "description": "Action/command to avoid repeating"},
+                "root_cause": {"type": "string", "description": "Verified root cause if known"},
+                "file_path": {"type": "string", "description": "Affected file path"},
+                "kind": {"type": "string", "enum": ["break_loop", "architectural"]},
+                "project": {"type": "string", "description": f"Project namespace (default: {DEFAULT_PROJECT})"},
+            },
+            "required": ["error_pattern", "failed_action"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "memory_tripwire_disarm",
+        "description": "Disarm a previously armed tripwire once the root hazard is resolved.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "tripwire_id": {"type": "string", "description": "Tripwire id (tw-*)"},
+                "reason": {"type": "string", "description": "Why the hazard is resolved"},
+                "project": {"type": "string", "description": f"Project namespace (default: {DEFAULT_PROJECT})"},
+            },
+            "required": ["tripwire_id", "reason"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "memory_graduation_candidates",
+        "description": "List unhandled high-recall project memories eligible to graduate into reusable skills.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "min_recalls": {"type": "integer", "description": "Minimum recall_count threshold (default: 5)"},
+                "include_content": {"type": "boolean", "description": "Include memory content (default: false)"},
+                "include_handled": {"type": "boolean", "description": "Include already graduated/dismissed items (default: false)"},
+                "limit": {"type": "integer", "description": "Max candidates to return (default: 30)"},
+                "project": {"type": "string", "description": f"Project namespace (default: {DEFAULT_PROJECT})"},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "memory_graduate",
+        "description": "Draft a skill-proof.candidate.v1 payload, record graduation, or dismiss a graduation candidate.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["draft", "apply", "dismiss"], "description": "Graduation action"},
+                "memory_id": {"type": "string", "description": "Target memory id"},
+                "slug": {"type": "string", "description": "Skill slug (required for apply, optional for draft)"},
+                "category": {"type": "string", "description": "Skill category for draft"},
+                "skill_path": {"type": "string", "description": "Path of materialized SKILL.md (optional for apply)"},
+                "reason": {"type": "string", "description": "Reason (required for dismiss, optional for apply)"},
+                "project": {"type": "string", "description": f"Project namespace (default: {DEFAULT_PROJECT})"},
+            },
+            "required": ["action", "memory_id"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -556,7 +670,31 @@ class MethodNotFound(Exception):
     pass
 
 
-def _client(args: dict[str, Any]) -> MemCore:
+def _resolve_existing_membership(client: MemCore, project: str, agent_ref: str) -> bool:
+    assert client.conn is not None
+    project_row = client.conn.execute(
+        "SELECT id FROM project WHERE id=? OR name=?", (project, project)
+    ).fetchone()
+    if project_row is None:
+        return False
+    agent_row = client.conn.execute(
+        "SELECT id FROM agent WHERE id=? OR profile_key=? OR name=?",
+        (agent_ref, agent_ref, agent_ref),
+    ).fetchone()
+    if not agent_row:
+        raise PermissionError("configured agent is not registered for this project")
+    project_id, agent_id = project_row[0], agent_row[0]
+    membership = client.conn.execute(
+        "SELECT 1 FROM project_membership WHERE project_id=? AND agent_id=?",
+        (project_id, agent_id),
+    ).fetchone()
+    if not membership:
+        raise PermissionError("configured agent is not a member of this project")
+    client.project, client.agent = project_id, agent_id
+    return True
+
+
+def _client(args: dict[str, Any], *, readonly: bool = False) -> MemCore:
     if args.get("db_path") is not None:
         raise ValueError("db_path is server-configured via MEMCORE_DB_PATH")
     # env wins (hosts set it per process); the module attribute is the
@@ -568,48 +706,49 @@ def _client(args: dict[str, Any]) -> MemCore:
 
     db_path = store.default_db_path()
     project = str(args.get("project") or DEFAULT_PROJECT).strip() or DEFAULT_PROJECT
+
+    if readonly and pathlib.Path(db_path).expanduser().is_file():
+        ro_client = MemCore(
+            db_path=db_path, project=project, agent=configured_agent,
+            auto_provision=False, readonly=True,
+        )
+        try:
+            if _resolve_existing_membership(ro_client, project, ro_client.agent):
+                return ro_client
+        except Exception:
+            ro_client.close()
+            raise
+        ro_client.close()
+
     client = MemCore(db_path=db_path, project=project, agent=configured_agent, auto_provision=False)
     assert client.conn is not None
-    # The identity the client resolved (MEMCORE_AGENT, else the store's own agent).
     agent_ref = client.agent
     try:
+        if _resolve_existing_membership(client, project, agent_ref):
+            return client
         with store.write_tx(client.conn):
-            project_row = client.conn.execute(
-                "SELECT id FROM project WHERE id=? OR name=?", (project, project)
-            ).fetchone()
+            if _resolve_existing_membership(client, project, agent_ref):
+                return client
             agent_row = client.conn.execute(
                 "SELECT id FROM agent WHERE id=? OR profile_key=? OR name=?",
                 (agent_ref, agent_ref, agent_ref),
             ).fetchone()
-
-            if project_row:
-                if not agent_row:
-                    raise PermissionError("configured agent is not registered for this project")
-                project_id, agent_id = project_row[0], agent_row[0]
-                membership = client.conn.execute(
-                    "SELECT 1 FROM project_membership WHERE project_id=? AND agent_id=?",
-                    (project_id, agent_id),
-                ).fetchone()
-                if not membership:
-                    raise PermissionError("configured agent is not a member of this project")
-                client.project, client.agent = project_id, agent_id
+            if not agent_row:
+                client.conn.execute(
+                    "INSERT INTO agent (id, name, profile_key) VALUES (?, ?, ?)",
+                    (agent_ref, agent_ref, agent_ref),
+                )
+                agent_id = agent_ref
             else:
-                if not agent_row:
-                    client.conn.execute(
-                        "INSERT INTO agent (id, name, profile_key) VALUES (?, ?, ?)",
-                        (agent_ref, agent_ref, agent_ref),
-                    )
-                    agent_id = agent_ref
-                else:
-                    agent_id = agent_row[0]
-                client.conn.execute(
-                    "INSERT INTO project (id, name) VALUES (?, ?)", (project, project)
-                )
-                client.conn.execute(
-                    "INSERT INTO project_membership (project_id, agent_id, role) VALUES (?, ?, 'owner')",
-                    (project, agent_id),
-                )
-                client.project, client.agent = project, agent_id
+                agent_id = agent_row[0]
+            client.conn.execute(
+                "INSERT INTO project (id, name) VALUES (?, ?)", (project, project)
+            )
+            client.conn.execute(
+                "INSERT INTO project_membership (project_id, agent_id, role) VALUES (?, ?, 'owner')",
+                (project, agent_id),
+            )
+            client.project, client.agent = project, agent_id
         return client
     except Exception:
         client.close()
@@ -745,7 +884,7 @@ def _tool_list(args: dict[str, Any]) -> dict[str, Any]:
     topics = args.get("topics")
     if topics is not None:
         topics = [str(t).strip() for t in (topics if isinstance(topics, list) else [topics]) if str(t).strip()]
-    with _client(args) as mc:
+    with _client(args, readonly=True) as mc:
         assert mc.conn is not None
         rows = core.list_memories(
             mc.conn, mc.project, mc.agent,
@@ -812,9 +951,9 @@ def _tool_get(args: dict[str, Any]) -> dict[str, Any]:
                 for version in item.get("history", []):
                     version["outline"] = progressive.markdown_outline(version.pop("content", "") or "")
                 for evidence in item.get("evidence", []):
-                    excerpt = evidence.pop("excerpt", None)
+                    excerpt = evidence.pop("excerpt", None) or evidence.get("source_label")
                     if excerpt:
-                        evidence["outline"] = progressive.markdown_outline(excerpt)
+                        evidence["outline"] = progressive.markdown_outline(str(excerpt))
             result["level"] = "outline"
         return result
 
@@ -894,7 +1033,7 @@ def _tool_feedback(args: dict[str, Any]) -> dict[str, Any]:
 
 def _tool_review_queue(args: dict[str, Any]) -> dict[str, Any]:
     limit = max(1, min(20, int(args.get("limit") or 10)))
-    with _client(args) as mc:
+    with _client(args, readonly=True) as mc:
         events = ingest.pending_semantic_events(mc.conn, mc.project, mc.agent, limit=limit)
         bounded = [
             {
@@ -943,7 +1082,7 @@ def _tool_triple_query(args: dict[str, Any]) -> dict[str, Any]:
     scope = args.get("scope") or "project"
     if scope not in ("project", "private"):
         raise ValueError("scope must be 'project' or 'private'")
-    with _client(args) as mc:
+    with _client(args, readonly=True) as mc:
         assert mc.conn is not None
         hits = core.query_triples(
             mc.conn, mc.project,
@@ -965,25 +1104,34 @@ def _tool_triple_query(args: dict[str, Any]) -> dict[str, Any]:
 
 
 def _tool_status(args: dict[str, Any]) -> dict[str, Any]:
-    with _client(args) as mc:
+    with _client(args, readonly=True) as mc:
+        assert mc.conn is not None
         total_mem = mc.conn.execute("SELECT COUNT(*) FROM memory WHERE lifecycle='accepted'").fetchone()[0]
+        project_mem = mc.conn.execute(
+            "SELECT COUNT(*) FROM memory WHERE project_id=? AND lifecycle='accepted'",
+            (mc.project,),
+        ).fetchone()[0]
         total_proj = mc.conn.execute("SELECT COUNT(*) FROM project").fetchone()[0]
         total_agents = mc.conn.execute("SELECT COUNT(*) FROM agent").fetchone()[0]
         journal_mode = mc.conn.execute("PRAGMA journal_mode").fetchone()[0]
-        grad_candidates = core.skill_graduation_candidates(
+        grad_candidates = graduation.list_graduation_candidates(
             mc.conn, project_id=mc.project, include_content=False
-        ) if hasattr(core, "skill_graduation_candidates") else []
+        )
+        doc_report = cli_doctor.inspect_full_doctor_report(mc.db_path, skip_binding=True)
+        doc_env = cli_doctor.build_doctor_envelope(doc_report, skip_binding=True)
         return {
             "success": True,
-            "status": "healthy",
+            "status": doc_env["status"],
             "db_path": mc.db_path,
             "journal_mode": journal_mode,
             "active_project": mc.project,
             "active_agent": mc.agent,
             "accepted_memories": total_mem,
+            "project_accepted_memories": project_mem,
             "projects_count": total_proj,
             "agents_count": total_agents,
             "skill_graduation_candidates": len(grad_candidates),
+            "checks": doc_env["checks"],
         }
 
 
@@ -991,9 +1139,8 @@ def _tool_gotchas(args: dict[str, Any]) -> dict[str, Any]:
     file_path = str(args.get("file_path") or "").strip()
     if not file_path:
         raise ValueError("file_path is required")
-    project = str(args.get("project") or DEFAULT_PROJECT).strip()
     limit = int(args.get("limit") or 20)
-    with _client(args) as mc:
+    with _client(args, readonly=True) as mc:
         assert mc.conn is not None
         res = gotchas.get_file_gotchas(
             mc.conn, project_id=mc.project, agent_id=mc.agent,
@@ -1003,21 +1150,20 @@ def _tool_gotchas(args: dict[str, Any]) -> dict[str, Any]:
 
 
 def _tool_tripwire_check(args: dict[str, Any]) -> dict[str, Any]:
-    project = str(args.get("project") or DEFAULT_PROJECT).strip()
     query = args.get("query")
     file_path = args.get("file_path")
     limit = int(args.get("limit") or 20)
-    with _client(args) as mc:
+    with _client(args, readonly=True) as mc:
         assert mc.conn is not None
         tw = tripwire.check_tripwires(
             mc.conn,
-            project_id=project,
+            project_id=mc.project,
             query=query,
             file_path=file_path,
             limit=limit,
             include_disarmed=False,
         )
-        return {"success": True, "count": len(tw), "tripwires": tw}
+        return {"success": True, "project": mc.project, "count": len(tw), "tripwires": tw}
 
 
 def _tool_topic_create(args: dict[str, Any]) -> dict[str, Any]:
@@ -1034,7 +1180,7 @@ def _tool_topic_create(args: dict[str, Any]) -> dict[str, Any]:
 
 
 def _tool_topic_list(args: dict[str, Any]) -> dict[str, Any]:
-    with _client(args) as mc:
+    with _client(args, readonly=True) as mc:
         topics = mc.topic_list(parent_id=args.get("parent_id"))
         return {"success": True, "count": len(topics), "topics": topics}
 
@@ -1043,7 +1189,7 @@ def _tool_topic_show(args: dict[str, Any]) -> dict[str, Any]:
     topic_id = str(args.get("topic_id") or "").strip()
     if not topic_id:
         raise ValueError("topic_id is required")
-    with _client(args) as mc:
+    with _client(args, readonly=True) as mc:
         topic = mc.topic_get(topic_id)
         if topic is None:
             return {"success": True, "found": False, "topic": None}
@@ -1119,6 +1265,154 @@ def _tool_trading_review(args: dict[str, Any]) -> dict[str, Any]:
         return {"success": True, **res, "project": mc.project}
 
 
+def _tool_doctor(args: dict[str, Any]) -> dict[str, Any]:
+    skip_binding = bool(args.get("skip_binding_check", False))
+    with _client(args, readonly=True) as mc:
+        report = cli_doctor.inspect_full_doctor_report(mc.db_path, skip_binding=skip_binding)
+        return cli_doctor.build_doctor_envelope(report, skip_binding=skip_binding)
+
+
+def _tool_contradictions(args: dict[str, Any]) -> dict[str, Any]:
+    limit = max(1, min(200, int(args.get("limit") or 50)))
+    with _client(args, readonly=True) as mc:
+        assert mc.conn is not None
+        pairs = core.scan_contradictions(mc.conn, mc.project, limit_pairs=limit)
+        return {
+            "success": True,
+            "project": mc.project,
+            "count": len(pairs),
+            "pairs": [{"memory_a": a, "memory_b": b, "reason": r} for a, b, r in pairs],
+        }
+
+
+def _tool_decay(args: dict[str, Any]) -> dict[str, Any]:
+    aging_days = int(args.get("aging_days") or 30)
+    stale_days = int(args.get("stale_days") or 90)
+    apply_changes = bool(args.get("apply", False))
+    with _client(args, readonly=not apply_changes) as mc:
+        assert mc.conn is not None
+        aged, staled = core.apply_freshness_decay(
+            mc.conn,
+            aging_days=aging_days,
+            stale_days=stale_days,
+            dry_run=not apply_changes,
+        )
+        return {
+            "success": True,
+            "applied": apply_changes,
+            "aged_count": len(aged),
+            "aged_ids": aged,
+            "staled_count": len(staled),
+            "staled_ids": staled,
+        }
+
+
+def _tool_backup(args: dict[str, Any]) -> dict[str, Any]:
+    keep = max(1, int(args.get("keep") or 14))
+    with _client(args, readonly=True) as mc:
+        snap = store.backup_store(mc.db_path, keep=keep)
+        return {"success": True, "snapshot": str(snap)}
+
+
+def _tool_tripwire_arm(args: dict[str, Any]) -> dict[str, Any]:
+    error_pattern = str(args.get("error_pattern") or "").strip()
+    failed_action = str(args.get("failed_action") or "").strip()
+    if not error_pattern or not failed_action:
+        raise ValueError("error_pattern and failed_action are required")
+    kind = str(args.get("kind") or "break_loop").strip()
+    with _client(args) as mc:
+        assert mc.conn is not None
+        tw_id = tripwire.arm_tripwire(
+            mc.conn,
+            mc.project,
+            mc.agent,
+            error_pattern,
+            failed_action,
+            root_cause=args.get("root_cause"),
+            file_path=args.get("file_path"),
+            kind=kind,
+        )
+        return {"success": True, "project": mc.project, "tripwire_id": tw_id}
+
+
+def _tool_tripwire_disarm(args: dict[str, Any]) -> dict[str, Any]:
+    tw_id = str(args.get("tripwire_id") or "").strip()
+    reason = str(args.get("reason") or "").strip()
+    if not tw_id or not reason:
+        raise ValueError("tripwire_id and reason are required")
+    with _client(args) as mc:
+        assert mc.conn is not None
+        changed = tripwire.disarm_tripwire(mc.conn, mc.project, mc.agent, tw_id, reason)
+        return {"success": True, "tripwire_id": tw_id, "disarmed": bool(changed)}
+
+
+def _tool_graduation_candidates(args: dict[str, Any]) -> dict[str, Any]:
+    min_recalls = int(args.get("min_recalls") or 5)
+    include_content = bool(args.get("include_content", False))
+    include_handled = bool(args.get("include_handled", False))
+    limit = max(1, min(100, int(args.get("limit") or 30)))
+    with _client(args, readonly=True) as mc:
+        assert mc.conn is not None
+        cands = graduation.list_graduation_candidates(
+            mc.conn,
+            project_id=mc.project,
+            min_recalls=min_recalls,
+            include_content=include_content,
+            include_handled=include_handled,
+        )[:limit]
+        return {
+            "success": True,
+            "project": mc.project,
+            "count": len(cands),
+            "candidates": cands,
+        }
+
+
+def _tool_graduate(args: dict[str, Any]) -> dict[str, Any]:
+    action = str(args.get("action") or "").strip().lower()
+    memory_id = str(args.get("memory_id") or "").strip()
+    if action not in ("draft", "apply", "dismiss"):
+        raise ValueError("action must be 'draft', 'apply', or 'dismiss'")
+    if not memory_id:
+        raise ValueError("memory_id is required")
+    if action == "draft":
+        with _client(args, readonly=True) as mc:
+            assert mc.conn is not None
+            draft = graduation.draft_graduation_candidate(
+                mc.conn,
+                memory_id,
+                project_id=mc.project,
+                slug=args.get("slug"),
+                category=args.get("category"),
+            )
+            return {"success": True, "action": "draft", "candidate": draft}
+    if action == "apply":
+        slug = str(args.get("slug") or "").strip()
+        if not slug:
+            raise ValueError("slug is required for action='apply'")
+        with _client(args) as mc:
+            assert mc.conn is not None
+            res = graduation.record_graduation(
+                mc.conn,
+                mc.project,
+                mc.agent,
+                memory_id,
+                skill_slug=slug,
+                skill_path=args.get("skill_path"),
+                reason=args.get("reason"),
+            )
+            return {"success": True, **res}
+    reason = str(args.get("reason") or "").strip()
+    if not reason:
+        raise ValueError("reason is required for action='dismiss'")
+    with _client(args) as mc:
+        assert mc.conn is not None
+        res = graduation.dismiss_graduation(
+            mc.conn, mc.project, mc.agent, memory_id, reason=reason
+        )
+        return {"success": True, **res}
+
+
 _HANDLERS = {
     "memory_remember": _tool_remember,
     "memory_search": _tool_search,
@@ -1134,6 +1428,14 @@ _HANDLERS = {
     "memory_status": _tool_status,
     "memory_gotchas": _tool_gotchas,
     "memory_tripwire_check": _tool_tripwire_check,
+    "memory_doctor": _tool_doctor,
+    "memory_contradictions": _tool_contradictions,
+    "memory_decay": _tool_decay,
+    "memory_backup": _tool_backup,
+    "memory_tripwire_arm": _tool_tripwire_arm,
+    "memory_tripwire_disarm": _tool_tripwire_disarm,
+    "memory_graduation_candidates": _tool_graduation_candidates,
+    "memory_graduate": _tool_graduate,
     "topic_create": _tool_topic_create,
     "topic_list": _tool_topic_list,
     "topic_show": _tool_topic_show,

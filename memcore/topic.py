@@ -15,7 +15,7 @@ import sqlite3
 from typing import Any
 
 from . import store as _store
-from .write_support import MemCoreError
+from .write_support import MemCoreError, _now
 
 _SLUG_PART_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")
 
@@ -210,8 +210,8 @@ def update_topic(
     elif new_parent == "":
         new_parent = None
 
-    sets = ["updated_at = datetime('now')"]
-    params: list[Any] = []
+    sets = ["updated_at = ?"]
+    params: list[Any] = [_now()]
     if name is not None:
         sets.append("name = ?")
         params.append(name.strip() or slug.split("/")[-1].title())
@@ -228,8 +228,8 @@ def update_topic(
         sets.append("freshness_stale_days = ?")
         params.append(int(freshness_stale_days))
     params.append(slug)
-    conn.execute(f"UPDATE knowledge_topic SET {', '.join(sets)} WHERE id = ?", params)
-    conn.commit()
+    with _store.write_tx(conn):
+        conn.execute(f"UPDATE knowledge_topic SET {', '.join(sets)} WHERE id = ?", params)
     res = get_topic(conn, slug)
     if res is None:  # pragma: no cover
         raise MemCoreError(f"topic vanished after update: {slug}")
@@ -266,33 +266,35 @@ def delete_topic(
     deleted = 0
     unlinked = 0
     children = 0
-    if cascade:
-        # Collect all descendants, then delete deepest-first.
-        stack = [slug]
-        all_ids: list[str] = []
-        while stack:
-            s = stack.pop()
-            all_ids.append(s)
-            rows = conn.execute(
-                "SELECT id FROM knowledge_topic WHERE parent_id = ?", (s,)
-            ).fetchall()
-            for (k,) in rows:
-                stack.append(k)
-        # Unlink memories from every descendant, then delete topics.
-        placeholders = ",".join("?" * len(all_ids))
-        conn.execute(
-            f"DELETE FROM memory_topic WHERE topic_id IN ({placeholders})", all_ids
-        )
-        unlinked = conn.total_changes
-        conn.execute(
-            f"DELETE FROM knowledge_topic WHERE id IN ({placeholders})", all_ids
-        )
-        deleted = len(all_ids)
-        children = deleted - 1
-    else:
-        conn.execute("DELETE FROM memory_topic WHERE topic_id = ?", (slug,))
-        unlinked = conn.total_changes
-        conn.execute("DELETE FROM knowledge_topic WHERE id = ?", (slug,))
-        deleted = 1
-    conn.commit()
+    with _store.write_tx(conn):
+        if cascade:
+            # Collect all descendants, then delete deepest-first.
+            stack = [slug]
+            all_ids: list[str] = []
+            while stack:
+                s = stack.pop()
+                all_ids.append(s)
+                rows = conn.execute(
+                    "SELECT id FROM knowledge_topic WHERE parent_id = ?", (s,)
+                ).fetchall()
+                for (k,) in rows:
+                    stack.append(k)
+            # Unlink memories from every descendant, then delete topics.
+            placeholders = ",".join("?" * len(all_ids))
+            deleted = conn.execute(
+                f"SELECT COUNT(*) FROM knowledge_topic WHERE id IN ({placeholders})", all_ids
+            ).fetchone()[0]
+            cur_u = conn.execute(
+                f"DELETE FROM memory_topic WHERE topic_id IN ({placeholders})", all_ids
+            )
+            unlinked = max(0, int(cur_u.rowcount))
+            conn.execute(
+                f"DELETE FROM knowledge_topic WHERE id IN ({placeholders})", all_ids
+            )
+            children = max(0, deleted - 1)
+        else:
+            cur_u = conn.execute("DELETE FROM memory_topic WHERE topic_id = ?", (slug,))
+            unlinked = max(0, int(cur_u.rowcount))
+            cur_d = conn.execute("DELETE FROM knowledge_topic WHERE id = ?", (slug,))
+            deleted = max(0, int(cur_d.rowcount))
     return {"deleted": deleted, "memories_unlinked": unlinked, "children_deleted": children}

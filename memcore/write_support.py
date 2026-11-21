@@ -4,6 +4,8 @@ import json
 import os
 import pathlib
 import re
+import threading
+import time
 import unicodedata
 import uuid
 
@@ -25,7 +27,12 @@ def _resolve_version() -> str:
             return m.group(1).strip()
     try:
         from importlib.metadata import version as _pkg_version
-        return _pkg_version("memcore")
+        for pkg_name in ("memcore-omnix", "memcore"):
+            try:
+                return _pkg_version(pkg_name)
+            except Exception:
+                continue
+        return "0.0.0"
     except Exception:
         return "0.0.0"
 
@@ -416,17 +423,20 @@ def _coerce_now(now) -> str:
 
 
 def atomic_write_text(path, text: str) -> None:
-    """Write via a temp file in the same directory, then os.replace().
-
-    A crash, a killed process, or a full disk mid-write must never leave the
-    destination half-written; the previous file stays intact until the atomic
-    rename. The temp file is removed on any failure.
-    """
+    """Write via a thread-safe temp file in the same directory, then os.replace()."""
     path = pathlib.Path(path)
-    tmp = path.with_name(f'{path.name}.tmp.{os.getpid()}')
+    suffix = f".tmp.{os.getpid()}.{threading.get_ident()}.{uuid.uuid4().hex[:6]}"
+    tmp = path.with_name(f"{path.name}{suffix}")
     try:
-        tmp.write_text(text, encoding='utf-8')
-        os.replace(tmp, path)
+        tmp.write_text(text, encoding="utf-8")
+        for attempt in range(5):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                if attempt == 4:
+                    raise
+                time.sleep(0.02 * (2 ** attempt))
     except BaseException:
         try:
             tmp.unlink()

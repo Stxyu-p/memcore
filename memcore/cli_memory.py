@@ -140,8 +140,6 @@ def cmd_show(args):
     v = detail['version']
     versions = detail['versions']
     tombstones = detail['tombstones']
-    triples = detail['triples']
-    links = detail['decisions']
     print(f"memory: {m['id']}")
     print(f"project: {m['project_id']}")
     print(f"labels: {m['scope']} | {m['lifecycle']} | "
@@ -181,22 +179,7 @@ def cmd_show(args):
     else:
         print('tombstones: none active')
     print()
-    if triples:
-        print('triples:')
-        for t in triples:
-            print(f"  {t['subject']} --{t['predicate']}--> {t['object']}")
-    else:
-        print('triples: none')
     print()
-    if links:
-        print('linked decisions:')
-        for l in links:
-            print(f"  {l['id']}  [{l['status']}/{l['lifecycle']}] {l['title']}  "
-                  f"({l['relation']})")
-    else:
-        print('linked decisions: none')
-
-
 def _show_level(args):
     """Compact outline view of one memory (`show --level outline`)."""
 

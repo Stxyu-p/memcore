@@ -4,7 +4,7 @@ MemCore Full End-to-End (E2E) Verification Harness.
 Exercises the entire lifecycle on a real disk-backed SQLite database:
 1. Store initialization & WAL pragmas
 2. Project & Agent membership provisioning
-3. Governed Triples with canonical parent claim binding
+3. Canonical Memory Ingestion (English & Thai)
 4. 1-Bit Binary Vector Quantization & Two-Stage Recall
 5. Multilingual Hybrid Recall (Thai + English Unicode matching)
 6. Bitemporal Versioning & Supersede (cascade invalidation)
@@ -22,7 +22,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
 
 from memcore.store import open_store
 from memcore.write import create_memory, supersede, reject_value, list_tombstones, TombstoneBlocked
-from memcore.recall import search, recall, query_triples
+from memcore.recall import search, recall
 from memcore.compaction import compact_project_memories
 from memcore.export_project import export_project_snapshot, import_project_snapshot
 from tmp_support import mkdtemp
@@ -51,8 +51,8 @@ def run_e2e():
         conn.commit()
         print("[Phase 1] Provisioned 'proj-prod' with agents 'alpha' (owner) & 'choke' (member).")
 
-        # 2. Ingest Memories with Governed Triples
-        print("\n[Phase 2] Ingesting Canonical Memories with Governed Triples...")
+        # 2. Ingest Canonical Memories
+        print("\n[Phase 2] Ingesting Canonical Memories...")
         m1_id, m1_v1 = create_memory(
             conn,
             project_id="proj-prod",
@@ -61,9 +61,8 @@ def run_e2e():
             scope="project",
             memory_type="fact",
             lifecycle="accepted",
-            triples=[("analytics_backend", "port", "9440"), ("analytics_backend", "protocol", "TLS")]
         )
-        print(f"  -> Created m1 (id: {m1_id}, v: {m1_v1}) with 2 triples.")
+        print(f"  -> Created m1 (id: {m1_id}, v: {m1_v1}).")
 
         m2_id, m2_v1 = create_memory(
             conn,
@@ -73,14 +72,8 @@ def run_e2e():
             scope="project",
             memory_type="constraint",
             lifecycle="accepted",
-            triples=[("production_db", "deletion", "forbidden")]
         )
         print(f"  -> Created m2 (id: {m2_id}, v: {m2_v1}) [type=constraint, Thai text].")
-
-        # Query Triples
-        triples_found = query_triples(conn, project_id="proj-prod", subject="analytics_backend", active_only=True)
-        print(f"  -> query_triples(analytics_backend): returned {len(triples_found)} active triples.")
-        assert len(triples_found) == 2, f"Expected 2 triples, found {len(triples_found)}"
 
         # 3. Multilingual Lexical Recall
         print("\n[Phase 3] Testing Multilingual Lexical Recall (English & Thai)...")
@@ -100,14 +93,15 @@ def run_e2e():
             agent_id="alpha",
             new_content="Analytics backend microservice migrated to port 9443 using mTLS",
             reason="Port conflict with telemetry worker",
-            triples=[("analytics_backend", "port", "9443"), ("analytics_backend", "protocol", "mTLS")]
         )
         print(f"  -> Superseded m1 -> new active version {m1_v2}")
 
-        active_triples = query_triples(conn, project_id="proj-prod", subject="analytics_backend", active_only=True)
-        active_ports = [t["object"] for t in active_triples if t["predicate"] == "port"]
-        print(f"  -> Active port triples after supersede: {active_ports}")
-        assert active_ports == ["9443"], f"Expected ['9443'], got {active_ports}"
+        post_hits = recall(conn, project_id="proj-prod", agent_id="alpha", query="analytics port 9443 mTLS", limit=5)
+        m1_hits = [h for h in post_hits if h[0] == m1_id]
+        assert m1_hits and "9443" in m1_hits[0][5] and "mTLS" in m1_hits[0][5], (
+            f"Expected superseded m1 active version with 9443/mTLS, got {m1_hits}"
+        )
+        print("  -> Verified recalled active version of m1 uses port 9443 and mTLS.")
 
         # 6. Tombstone Refusal Guard
         print("\n[Phase 6] Testing Cryptographic Tombstone Refusal Guard...")

@@ -34,7 +34,6 @@ from .schema_defs import _SCHEMA_REVISION
 from .schema_defs import _SCOPE_DETAIL
 from .schema_defs import _SEMANTIC_ANALYSIS
 from .schema_defs import _UNICODE_FINGERPRINT_REPAIR
-from .schema_defs import _TRIPWIRE_REGISTRY
 from .schema_defs import _KNOWLEDGE_TOPICS
 
 from .store_backup import (
@@ -166,6 +165,18 @@ _MIGRATION_LOCK_WAIT_SECONDS = 10.0
 
 
 
+_DROP_UNUSED_DOMAINS = """
+-- 0024: drop the domains whose code was removed in 3.1/3.2. Each was empty in
+-- every store that ran the audit and no writer survives, so there is no data to
+-- migrate. ingest_analysis stays: its analysis_id still threads through the
+-- semantic lane and must be unwired first.
+DROP TABLE IF EXISTS memory_topic;
+DROP TABLE IF EXISTS knowledge_topic;
+DROP TABLE IF EXISTS memory_triple;
+DROP TABLE IF EXISTS tripwire_fts;
+DROP TABLE IF EXISTS tripwire;
+"""
+
 MIGRATIONS = [
     ('0001_initial_contract', None),  # None = apply schema.sql verbatim
     ('0002_fts_sync_triggers', _FTS_TRIGGERS),
@@ -203,6 +214,7 @@ CREATE INDEX IF NOT EXISTS idx_tombstone_fingerprint ON tombstone(claim_fingerpr
     ('0021_decision_layer', _DECISION_LAYER),
     ('0022_drop_embedding', _DROP_EMBEDDING),
     ('0023_knowledge_topics', _KNOWLEDGE_TOPICS),
+    ('0024_drop_unused_domains', _DROP_UNUSED_DOMAINS),
 ]
 
 
@@ -514,11 +526,6 @@ def apply_migrations(conn):
     known = [ver for ver, _ in MIGRATIONS]
     if '0018_memory_embedding' in known and v in known and known.index(v) >= known.index('0018_memory_embedding'):
         _ensure_column(conn, 'memory_version', 'when_to_use', 'TEXT')
-    if not _table_exists(conn, 'tripwire'):
-        try:
-            conn.executescript(_TRIPWIRE_REGISTRY)
-        except Exception:
-            pass
     _invalidate_core_schema_caches()
 
 

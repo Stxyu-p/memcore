@@ -1238,81 +1238,6 @@ def pack_search_results(results, max_tokens=None, preview_chars=180):
     return packed
 
 
-def query_triples(conn, project_id: str, subject: str | None = None,
-                  predicate: str | None = None, object_: str | None = None,
-                  active_only: bool = True, scope: str | None = "project",
-                  agent_id: str | None = None) -> list[dict]:
-    """Query knowledge triples with MemCore canonical governance.
-
-    active_only=True filters to triples whose parent memory is currently 'accepted'
-    and where the triple's version matches the memory's current_version_id.
-    Default scope='project' (all project-visible rows). Private rows are only
-    returned when scope='private' AND agent_id matches the owner; scope='private'
-    without agent_id returns [] (never silently broaden).
-    """
-    if not store._table_exists(conn, 'memory_triple'):
-        return []
-
-    query = """
-        SELECT mt.id, mt.memory_id, mt.version_id, mt.subject, mt.predicate, mt.object,
-               mt.created_at, m.project_id, m.lifecycle, m.verification, m.freshness,
-               m.scope, m.owner_agent_id
-        FROM memory_triple mt
-        JOIN memory m ON mt.memory_id = m.id
-        WHERE m.project_id = ?
-    """
-    params = [project_id]
-    if scope == 'private' and agent_id is None:
-        return []
-    if scope is not None:
-        query += " AND m.scope = ?"
-        params.append(scope)
-        if scope == 'private':
-            query += " AND m.owner_agent_id = ?"
-            params.append(agent_id)
-    else:
-        if agent_id is not None:
-            query += " AND (m.scope = 'project' OR (m.scope = 'private' AND m.owner_agent_id = ?))"
-            params.append(agent_id)
-        else:
-            query += " AND m.scope = 'project'"
-    if active_only:
-        query += (
-            " AND m.lifecycle NOT IN ('rejected', 'disabled', 'superseded') "
-            "AND m.current_version_id = mt.version_id "
-            "AND " + _recall_tombstone_guard('m')
-        )
-    if subject is not None:
-        query += " AND mt.subject = ?"
-        params.append(subject)
-    if predicate is not None:
-        query += " AND mt.predicate = ?"
-        params.append(predicate)
-    if object_ is not None:
-        query += " AND mt.object = ?"
-        params.append(object_)
-    query += " ORDER BY mt.created_at DESC"
-
-    rows = conn.execute(query, params).fetchall()
-    results = []
-    for r in rows:
-        results.append({
-            "id": r[0],
-            "memory_id": r[1],
-            "version_id": r[2],
-            "subject": r[3],
-            "predicate": r[4],
-            "object": r[5],
-            "created_at": r[6],
-            "project_id": r[7],
-            "lifecycle": r[8],
-            "verification": r[9],
-            "freshness": r[10],
-            "scope": r[11],
-            "owner_agent_id": r[12],
-        })
-    return results
-
 
 def list_memories(conn, project_id, agent_id, *, scope=None, lifecycle=None,
                   memory_type=None, verification=None, freshness=None,
@@ -1380,7 +1305,7 @@ def list_memories(conn, project_id, agent_id, *, scope=None, lifecycle=None,
 
 def get_memory_detail(conn, project_id, agent_id, memory_id):
     """Full governed record for one memory: labels, provenance, version chain,
-    tombstones, triples and linked decisions. None if absent or not accessible.
+    tombstones. None if absent or not accessible.
 
     Private memories owned by another agent return None, not an error, so the
     caller cannot use this path to probe for existence.
@@ -1420,26 +1345,6 @@ def get_memory_detail(conn, project_id, agent_id, memory_id):
         'ORDER BY created_at DESC',
         (m[13], project_id, f'private:{project_id}:{m[3]}'),
     ).fetchall()
-    triples = conn.execute(
-        'SELECT subject, predicate, object FROM memory_triple '
-        'WHERE memory_id = ? AND version_id = ? ORDER BY id',
-        (memory_id, m[8])
-    ).fetchall()
-    links = []
-    if store._table_exists(conn, 'decision_link'):
-        links = conn.execute(
-            'SELECT dl.decision_id, d.title, d.status, d.lifecycle, dl.relation '
-            'FROM decision_link dl JOIN decision d ON d.id = dl.decision_id '
-            "WHERE dl.target_type = 'memory' AND dl.target_id = ? "
-            'ORDER BY dl.decision_id', (memory_id,)
-        ).fetchall()
-    topics = []
-    if store._table_exists(conn, 'memory_topic'):
-        topics = conn.execute(
-            'SELECT kt.id FROM memory_topic mt '
-            'JOIN knowledge_topic kt ON kt.id = mt.topic_id '
-            'WHERE mt.memory_id = ? ORDER BY kt.id', (memory_id,)
-        ).fetchall()
     return {
         'memory': {
             'id': m[0], 'project_id': m[1], 'scope': m[2],
@@ -1467,16 +1372,6 @@ def get_memory_detail(conn, project_id, agent_id, memory_id):
         'tombstones': [
             {'id': r[0], 'scope': r[1], 'reason': r[2], 'created_at': r[3]}
             for r in tombstones
-        ],
-        'triples': [
-            {'subject': r[0], 'predicate': r[1], 'object': r[2]}
-            for r in triples
-        ],
-        'topics': [r[0] for r in topics],
-        'decisions': [
-            {'id': r[0], 'title': r[1], 'status': r[2],
-             'lifecycle': r[3], 'relation': r[4]}
-            for r in links
         ],
     }
 

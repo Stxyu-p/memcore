@@ -6,6 +6,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-01
+
+### Removed
+- **Decision layer, knowledge topics, triples and the trading pack.** All four
+  held 0 rows in every store that ran the audit, and none could be written from
+  a surface anyone uses: the trading pack was their only writer, and it never
+  ran. The decision layer is worse than unused — its rows were lost by the next
+  `memcore rebuild` because the vault never carried them, while 76 memories of
+  `type='decision'` survive rebuild untouched. Decision records are now just
+  memories; the concept is unchanged and durable.
+- `memcore decision|topic|trade`, 9 MCP tools (`topic_*`, `trading_*`,
+  `memory_triple_query`), `topics=` on the write/search surfaces, and
+  `core.suggest_topics`.
+
+### Changed
+- Compaction and sleep partition by `(scope, type)` instead of
+  `(topics, scope, type)`; graduation derives its category from the memory type.
+- The MCP surface gate is gone: the dormant tools it used to hide are deleted,
+  so `MEMCORE_MCP_SURFACE` no longer does anything.
+
 ## [3.0.0] - 2026-12-01
 
 ### Removed

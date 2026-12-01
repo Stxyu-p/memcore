@@ -17,7 +17,7 @@
   <a href="#why-memcore">Why MemCore</a> ·
   <a href="#how-it-works">How It Works</a> ·
   <a href="#cli-reference">CLI</a> ·
-  <a href="#mcp-and-hermes">MCP (30 Tools) &amp; Hermes</a> ·
+  <a href="#mcp-and-hermes">MCP (30 Tools · 18 by Default) &amp; Hermes</a> ·
   <a href="#verification">Verification</a>
 </p>
 
@@ -155,9 +155,11 @@ memcore graduate dismiss <memory-id> --reason "static hardware fact" --project d
 ---
 
 <a id="mcp-and-hermes"></a>
-## MCP Server (30 Tools) & Optional Hermes Integration
+## MCP Server (30 Tools, 18 Advertised by Default) & Optional Hermes Integration
 
 `memcore install` registers the stdio JSON-RPC server (`memcore mcp` / `memcore-mcp`) across Claude Code, Codex CLI, Gemini CLI, Antigravity, Cursor, Windsurf, VS Code, OpenCode, and Cline.
+
+**Surface gate:** tools whose backing tables have never held a row in a real store — knowledge topics, triples, tripwires and the trading pack — are not advertised by default, so an agent reads 18 schemas instead of 30. Nothing is removed: set `MEMCORE_MCP_SURFACE=full` to advertise all 30, and a call to a dormant tool answers with that hint.
 
 | Category | MCP Tools |
 | :--- | :--- |
@@ -172,7 +174,7 @@ memcore graduate dismiss <memory-id> --reason "static hardware fact" --project d
 
 - **Identity & Store Pinning:** The MCP server takes its identity from `MEMCORE_AGENT` when set, otherwise resolves the store's unambiguous agent (`store.implicit_agent_id`) and fails clearly if ambiguous. `MEMCORE_DB_PATH` pins the database path. Caller tool arguments cannot spoof server identity or redirect the DB; project authorization checks actual `project_membership`.
 - **Optional Environment Customization:** `MEMCORE_ALIASES_FILE` overlays custom bilingual/domain search aliases externally without modifying source code.
-- **Recall Telemetry:** Completed recall calls log query SHA-256 digests and character lengths (not raw query text) to `~/.memcore/usage.jsonl` (or `$MEMCORE_DATA_DIR/usage.jsonl`). Because plain hashes do not anonymize low-entropy queries against guessing, protect `usage.jsonl` alongside sensitive local data.
+- **Recall Telemetry:** Completed recall calls log query SHA-256 digests and character lengths (not raw query text) to `usage.jsonl` **beside the store being queried** (`$MEMCORE_DATA_DIR/usage.jsonl` overrides; an in-memory store logs nothing), so a scratch store never writes into another store's telemetry. Because plain hashes do not anonymize low-entropy queries against guessing, protect `usage.jsonl` alongside sensitive local data.
 
 ### Optional Native Hermes Provider
 

@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.14.0] - 2026-12-01
+
 ### Added
 - **Closed-loop skill graduation (`memcore/graduation.py`, `cli_graduation.py`, `memcore graduate`):**
   Surfaces unhandled high-recall memories, drafts Contract 1 `skill-proof.candidate.v1` JSONL records,
@@ -18,6 +20,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `memory_decay`, `memory_backup`, `memory_tripwire_arm`, `memory_tripwire_disarm`,
   `memory_graduation_candidates`, and `memory_graduate` (30 tools total), backed by a read-only
   `MemCore(readonly=True)` MCP query path.
+- **`memcore resolve-conflict` (`write_governance.resolve_conflict`, `cli_memory.py`):** the missing
+  inverse of `mark_contradiction`. Rejecting one side of a conflict tombstoned it but left the other
+  parked in `conflict` forever; a marked conflict now has a governed way to declare the survivor
+  (`conflict → accepted`, reason required, audited as `conflict_resolved`). The losing side keeps its
+  lifecycle and is rejected separately, so nothing is deleted implicitly.
+- **`pulse` reports dead weight (`cli_memory.py`):** `never recalled: N/M accepted` — accepted memories
+  that have never surfaced in a recall, so a store's dead weight is visible before it grows.
+- **Recovery points on session boot (`integrations/hermes/memcore/plugin.py`):** the plugin snapshots
+  the store when the newest snapshot is older than a day (`auto_backup: false` opts out). A store
+  whose snapshots aged past the threshold was previously discoverable only by running `doctor` by
+  hand.
+
+### Changed
+- **Recall ranks by query coverage, not just term overlap (`recall.py`):** BM25 over OR-of-bigrams
+  cannot tell a row matching the full query phrase from one matching only common character bigrams,
+  so RRF preserved whatever order the lexical lane picked and the answering memory could rank
+  several places down. An IDF-weighted coverage term is now part of the fused score
+  (`COVERAGE_WEIGHT`, `_query_coverage`), with `MEMCORE_ABLATE_COVERAGE=1` for A/B. The p@3
+  baseline is unchanged at 1.00.
+- **MCP advertises a minimal surface by default (`mcp_server.py`):** the 12 tools whose tables held
+  0 rows in every real store (5 `topic_*`, `memory_triple_query`, 3 `memory_tripwire_*`, 3
+  `trading_*`) are no longer listed, so MCP clients see 18 tools instead of 30.
+  `MEMCORE_MCP_SURFACE=full` restores the complete list and a dormant call returns a hint saying so.
+  Tables and handlers are untouched.
+- **A bound project also reads the shared baseline (`plugin.py`, `native_provider.py`):** memories
+  accumulate in the default project, so binding a directory to its own project silently removed them
+  from the working set. Bound sessions now read their project first, then top up from `default`
+  (membership-checked, deduped by memory id). Bindings isolate writes; reads stay whole.
 
 ### Fixed & Hardened
 - **Circular import & Hermes deployment fixes (`cli_support.py`, `integrations/hermes/memcore/native_provider.py`):**
@@ -82,6 +112,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   directory in `addCleanup` (module-level fixtures: at exit). A full suite run
   used to leave ~700 `memcore_*` directories behind; 50k of them (~900 MB) had
   piled up in the system temp dir, plus a few hundred inside the repo root.
+- **Recall telemetry follows the store it measures (`recall.py`):** `usage.jsonl` always resolved to
+  `~/.memcore/`, so every scratch store opened by a test or a probe wrote into the primary store's
+  telemetry and made hit-rate unusable. The log now sits beside the store's own file
+  (`PRAGMA database_list`), and an in-memory store logs nothing.
+- **A contradiction needs a shared negated predicate (`contradiction.py`):** the polarity gate fired
+  on same subject key + opposite polarity alone, so any two facts about one subject collided whenever
+  a sentence contained `ไม่` or `no` about something else entirely, parking true facts as conflicts.
+  `_negated_span()` now collects what each negation actually applies to, and the `polarity` reason
+  only fires when that span intersects the affirming claim. The numeric, exclusive-choice and
+  phrase-negation lanes are untouched, and an unreadable negation is reported as no conflict.
 
 ## [2.13.1] - 2026-11-14
 

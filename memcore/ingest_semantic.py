@@ -282,7 +282,6 @@ def apply_semantic_analysis(conn, event_id, agent_id, *, analyzer, verdict,
             auto_accept_reason=(
                 'high-confidence semantic auto-accept'
                 if high_confidence else None),
-            extra_sweep=not high_confidence,
         )
 
 

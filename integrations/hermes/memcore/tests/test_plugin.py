@@ -68,22 +68,22 @@ class TestBindingFromConfig(unittest.TestCase):
 
     def test_profile_name_is_agent_default(self):
         agent, project = plugin.binding_from_config(
-            make_config(project='demo'), profile_name='sora')
-        self.assertEqual(agent, 'sora')
+            make_config(project='demo'), profile_name='gamma')
+        self.assertEqual(agent, 'gamma')
         self.assertEqual(project, 'demo')
 
     def test_require_binding_raises_without_project(self):
         with self.assertRaises(plugin.ConfigError):
-            plugin.require_binding({'plugins': {'memcore': {'agent_name': 'sora'}}})
+            plugin.require_binding({'plugins': {'memcore': {'agent_name': 'gamma'}}})
 
     def test_require_binding_raises_without_any_config(self):
         with self.assertRaises(plugin.ConfigError):
-            plugin.require_binding({}, profile_name='sora')
+            plugin.require_binding({}, profile_name='gamma')
 
     def test_require_binding_ok(self):
         agent, project = plugin.require_binding(
-            make_config(project='demo'), profile_name='sora')
-        self.assertEqual((agent, project), ('sora', 'demo'))
+            make_config(project='demo'), profile_name='gamma')
+        self.assertEqual((agent, project), ('gamma', 'demo'))
 
     def test_store_path_expands_user_home_consistently(self):
         cfg = make_config(store_path='~/.memcore/test-expand.db')
@@ -104,9 +104,9 @@ class TestBindingFromConfig(unittest.TestCase):
             ])
             try:
                 set_session_cwd(str(one))
-                self.assertEqual(plugin.binding_from_config(cfg, 'sora')[1], 'one')
+                self.assertEqual(plugin.binding_from_config(cfg, 'gamma')[1], 'one')
                 set_session_cwd(str(two))
-                self.assertEqual(plugin.binding_from_config(cfg, 'sora')[1], 'two')
+                self.assertEqual(plugin.binding_from_config(cfg, 'gamma')[1], 'two')
             finally:
                 clear_session_cwd()
 
@@ -323,11 +323,11 @@ class ToolTestBase(unittest.TestCase):
         plugin.reset_conn()
         # bootstrap: agent + project + memberships via auto_join
         plugin.auto_join({'config': make_config(
-            store_path=self.store, project='demo', agent='sora', auto_join=True),
-            'profile_name': 'sora'})
+            store_path=self.store, project='demo', agent='gamma', auto_join=True),
+            'profile_name': 'gamma'})
         plugin.auto_join({'config': make_config(
-            store_path=self.store, project='demo', agent='mika', auto_join=True),
-            'profile_name': 'mika'})
+            store_path=self.store, project='demo', agent='alpha', auto_join=True),
+            'profile_name': 'alpha'})
 
     def tearDown(self):
         plugin.reset_conn()
@@ -343,10 +343,10 @@ class TestToolsAgainstRealStore(ToolTestBase):
     def test_remember_then_cross_profile_recall(self):
         out = json.loads(plugin.tool_memory_remember(
             {'content': 'Deploy uses go build -ldflags -s -w'},
-            self.ctx('sora')))
+            self.ctx('gamma')))
         self.assertTrue(out['success'])
         seen = json.loads(plugin.tool_memory_search(
-            {'query': 'deploy go build'}, self.ctx('mika')))
+            {'query': 'deploy go build'}, self.ctx('alpha')))
         self.assertTrue(seen['success'])
         self.assertEqual(len(seen['results']), 1)
         self.assertIn('go build', seen['results'][0]['content'])
@@ -354,10 +354,10 @@ class TestToolsAgainstRealStore(ToolTestBase):
 
     def test_memory_list_browses_bound_project(self):
         out = json.loads(plugin.tool_memory_remember(
-            {'content': 'Listable project fact'}, self.ctx('sora')))
+            {'content': 'Listable project fact'}, self.ctx('gamma')))
         self.assertTrue(out['success'], out)
         listed = json.loads(plugin.tool_memory_list(
-            {'limit': 10}, self.ctx('sora')))
+            {'limit': 10}, self.ctx('gamma')))
         self.assertTrue(listed['success'], listed)
         ids = [r['id'] for r in listed['results']]
         self.assertIn(out['memory_id'], ids)
@@ -368,10 +368,10 @@ class TestToolsAgainstRealStore(ToolTestBase):
     def test_memory_show_returns_provenance_and_versions(self):
         out = json.loads(plugin.tool_memory_remember(
             {'content': 'Showable fact', 'source_commit': 'abc123'},
-            self.ctx('sora')))
+            self.ctx('gamma')))
         self.assertTrue(out['success'], out)
         shown = json.loads(plugin.tool_memory_show(
-            {'memory_id': out['memory_id']}, self.ctx('sora')))
+            {'memory_id': out['memory_id']}, self.ctx('gamma')))
         self.assertTrue(shown['success'], shown)
         self.assertEqual(shown['memory']['id'], out['memory_id'])
         self.assertEqual(shown['version']['content'], 'Showable fact')
@@ -380,7 +380,7 @@ class TestToolsAgainstRealStore(ToolTestBase):
 
     def test_memory_show_blocks_other_agents_private_memory(self):
         out = json.loads(plugin.tool_memory_remember(
-            {'content': 'private-ish fact'}, self.ctx('sora')))
+            {'content': 'private-ish fact'}, self.ctx('gamma')))
         self.assertTrue(out['success'], out)
         conn = plugin._get_conn(self.store)
         conn.execute(
@@ -388,7 +388,7 @@ class TestToolsAgainstRealStore(ToolTestBase):
         )
         conn.commit()
         shown = json.loads(plugin.tool_memory_show(
-            {'memory_id': out['memory_id']}, self.ctx('mika')))
+            {'memory_id': out['memory_id']}, self.ctx('alpha')))
         self.assertFalse(shown['success'])
         self.assertIn('not accessible', shown['error'])
 
@@ -397,7 +397,7 @@ class TestToolsAgainstRealStore(ToolTestBase):
         source.write_text('PORT = 4310\n', encoding='utf-8')
         out = json.loads(plugin.tool_memory_remember(
             {'content': 'Service port is 4310', 'source_file': str(source),
-             'source_commit': 'source-commit-one'}, self.ctx('sora')))
+             'source_commit': 'source-commit-one'}, self.ctx('gamma')))
         self.assertTrue(out['success'], out)
         conn = plugin._get_conn(self.store)
         original = conn.execute(
@@ -413,7 +413,7 @@ class TestToolsAgainstRealStore(ToolTestBase):
         superseded = json.loads(plugin.tool_memory_supersede(
             {'memory_id': out['memory_id'], 'new_content': 'Service port is 4311',
              'source_file': str(source), 'source_commit': 'source-commit-two'},
-            self.ctx('sora')))
+            self.ctx('gamma')))
         self.assertTrue(superseded['success'], superseded)
         current = conn.execute(
             'SELECT v.source_hash, v.source_commit, v.source_file '
@@ -428,21 +428,21 @@ class TestToolsAgainstRealStore(ToolTestBase):
     def test_remember_scope_cannot_be_model_overridden(self):
         out = json.loads(plugin.tool_memory_remember(
             {'content': 'shared deployment preference', 'scope_hint': 'private'},
-            self.ctx('sora')))
+            self.ctx('gamma')))
         self.assertTrue(out['success'])
         self.assertEqual(out['scope'], 'project')
         seen = json.loads(plugin.tool_memory_search(
-            {'query': 'shared deployment preference'}, self.ctx('mika')))
+            {'query': 'shared deployment preference'}, self.ctx('alpha')))
         self.assertEqual(len(seen['results']), 1)
         self.assertEqual(seen['results'][0]['scope'], 'project')
 
     def test_tool_calls_work_across_threads(self):
         created = json.loads(plugin.tool_memory_remember(
-            {'content': 'thread local sqlite connection proof'}, self.ctx('sora')))
+            {'content': 'thread local sqlite connection proof'}, self.ctx('gamma')))
         self.assertTrue(created['success'])
         results = []
         thread = threading.Thread(target=lambda: results.append(json.loads(
-            plugin.tool_memory_search({'query': 'thread local sqlite'}, self.ctx('sora'))
+            plugin.tool_memory_search({'query': 'thread local sqlite'}, self.ctx('gamma'))
         )))
         thread.start()
         thread.join()
@@ -452,13 +452,13 @@ class TestToolsAgainstRealStore(ToolTestBase):
 
     def test_feedback_rolls_back_if_audit_insert_fails(self):
         out = json.loads(plugin.tool_memory_remember(
-            {'content': 'atomic feedback candidate'}, self.ctx('sora')))
+            {'content': 'atomic feedback candidate'}, self.ctx('gamma')))
         mem_id = out['memory_id']
         original = plugin.store_audit
         plugin.store_audit = lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError('audit fail'))
         try:
             result = json.loads(plugin.tool_memory_feedback(
-                {'memory_id': mem_id, 'outcome': 'accepted'}, self.ctx('sora')))
+                {'memory_id': mem_id, 'outcome': 'accepted'}, self.ctx('gamma')))
         finally:
             plugin.store_audit = original
         self.assertFalse(result['success'])
@@ -474,7 +474,7 @@ class TestToolsAgainstRealStore(ToolTestBase):
         # already-accepted memory is a no-op (returns ok, writes no new
         # lifecycle audit) instead of rewriting the row + audit every call.
         out = json.loads(plugin.tool_memory_remember(
-            {'content': 'idempotent feedback candidate'}, self.ctx('sora')))
+            {'content': 'idempotent feedback candidate'}, self.ctx('gamma')))
         mem_id = out['memory_id']
         conn = plugin._get_conn(self.store)
         audits_before = conn.execute(
@@ -482,7 +482,7 @@ class TestToolsAgainstRealStore(ToolTestBase):
             (mem_id,),
         ).fetchone()[0]
         first = json.loads(plugin.tool_memory_feedback(
-            {'memory_id': mem_id, 'outcome': 'accepted'}, self.ctx('sora')))
+            {'memory_id': mem_id, 'outcome': 'accepted'}, self.ctx('gamma')))
         self.assertTrue(first['success'], first)
         audits_after = conn.execute(
             "SELECT COUNT(*) FROM audit_event WHERE memory_id=? AND action='auto_accept'",
@@ -494,14 +494,14 @@ class TestToolsAgainstRealStore(ToolTestBase):
     def test_feedback_accepted_leaves_verification_untouched(self):
         # The old raw SQL never wrote verification; the core route must not either.
         out = json.loads(plugin.tool_memory_remember(
-            {'content': 'verification probe candidate'}, self.ctx('sora')))
+            {'content': 'verification probe candidate'}, self.ctx('gamma')))
         mem_id = out['memory_id']
         conn = plugin._get_conn(self.store)
         conn.execute(
             "UPDATE memory SET lifecycle='candidate' WHERE id=?", (mem_id,))
         conn.commit()
         result = json.loads(plugin.tool_memory_feedback(
-            {'memory_id': mem_id, 'outcome': 'accepted'}, self.ctx('sora')))
+            {'memory_id': mem_id, 'outcome': 'accepted'}, self.ctx('gamma')))
         self.assertTrue(result['success'], result)
         row = conn.execute(
             'SELECT lifecycle, verification FROM memory WHERE id=?',
@@ -512,10 +512,10 @@ class TestToolsAgainstRealStore(ToolTestBase):
 
     def test_feedback_audit_uses_iso_z_timestamp(self):
         out = json.loads(plugin.tool_memory_remember(
-            {'content': 'feedback audit iso timestamp'}, self.ctx('sora')))
+            {'content': 'feedback audit iso timestamp'}, self.ctx('gamma')))
         mem_id = out['memory_id']
         result = json.loads(plugin.tool_memory_feedback(
-            {'memory_id': mem_id, 'outcome': 'stale'}, self.ctx('sora')))
+            {'memory_id': mem_id, 'outcome': 'stale'}, self.ctx('gamma')))
         self.assertTrue(result['success'], result)
         conn = plugin._get_conn(self.store)
         created_at = conn.execute(
@@ -526,12 +526,12 @@ class TestToolsAgainstRealStore(ToolTestBase):
 
     def test_feedback_cannot_resurrect_rejected_memory(self):
         out = json.loads(plugin.tool_memory_remember(
-            {'content': 'terminal rejected feedback claim'}, self.ctx('sora')))
+            {'content': 'terminal rejected feedback claim'}, self.ctx('gamma')))
         mem_id = out['memory_id']
         plugin.tool_memory_reject(
-            {'memory_id': mem_id, 'reason': 'wrong'}, self.ctx('sora'))
+            {'memory_id': mem_id, 'reason': 'wrong'}, self.ctx('gamma'))
         accepted = json.loads(plugin.tool_memory_feedback(
-            {'memory_id': mem_id, 'outcome': 'accepted'}, self.ctx('sora')))
+            {'memory_id': mem_id, 'outcome': 'accepted'}, self.ctx('gamma')))
         self.assertFalse(accepted['success'])
         conn = plugin._get_conn(self.store)
         lifecycle = conn.execute(
@@ -542,14 +542,14 @@ class TestToolsAgainstRealStore(ToolTestBase):
     def test_feedback_accept_blocked_by_tombstone_from_duplicate_claim(self):
         content = 'duplicate candidate later tombstoned'
         first = json.loads(plugin.tool_memory_remember(
-            {'content': content}, self.ctx('sora')))
+            {'content': content}, self.ctx('gamma')))
         second = json.loads(plugin.tool_memory_remember(
-            {'content': content}, self.ctx('mika')))
+            {'content': content}, self.ctx('alpha')))
         self.assertNotEqual(first['memory_id'], second['memory_id'])
         plugin.tool_memory_reject(
-            {'memory_id': second['memory_id'], 'reason': 'wrong'}, self.ctx('mika'))
+            {'memory_id': second['memory_id'], 'reason': 'wrong'}, self.ctx('alpha'))
         accepted = json.loads(plugin.tool_memory_feedback(
-            {'memory_id': first['memory_id'], 'outcome': 'accepted'}, self.ctx('sora')))
+            {'memory_id': first['memory_id'], 'outcome': 'accepted'}, self.ctx('gamma')))
         self.assertFalse(accepted['success'])
         # The duplicate sweep rejects the same-claim row outright, so the
         # feedback fails on the terminal-lifecycle check (fail-closed); the
@@ -565,16 +565,16 @@ class TestToolsAgainstRealStore(ToolTestBase):
 
     def test_stale_feedback_does_not_mutate_terminal_memory(self):
         out = json.loads(plugin.tool_memory_remember(
-            {'content': 'terminal stale feedback claim'}, self.ctx('sora')))
+            {'content': 'terminal stale feedback claim'}, self.ctx('gamma')))
         mem_id = out['memory_id']
         plugin.tool_memory_reject(
-            {'memory_id': mem_id, 'reason': 'wrong'}, self.ctx('sora'))
+            {'memory_id': mem_id, 'reason': 'wrong'}, self.ctx('gamma'))
         conn = plugin._get_conn(self.store)
         before = conn.execute(
             'SELECT freshness, updated_at FROM memory WHERE id=?', (mem_id,)
         ).fetchone()
         result = json.loads(plugin.tool_memory_feedback(
-            {'memory_id': mem_id, 'outcome': 'stale'}, self.ctx('sora')))
+            {'memory_id': mem_id, 'outcome': 'stale'}, self.ctx('gamma')))
         self.assertFalse(result['success'])
         after = conn.execute(
             'SELECT freshness, updated_at FROM memory WHERE id=?', (mem_id,)
@@ -583,16 +583,16 @@ class TestToolsAgainstRealStore(ToolTestBase):
 
     def test_feedback_accept_respects_owner_private_tombstone(self):
         conn = plugin._get_conn(self.store)
-        content = 'sora private duplicate later rejected'
+        content = 'gamma private duplicate later rejected'
         first, _ = plugin.core.create_memory(
-            conn, 'proj-demo', 'agent-sora', content, scope='private'
+            conn, 'proj-demo', 'agent-gamma', content, scope='private'
         )
         second, _ = plugin.core.create_memory(
-            conn, 'proj-demo', 'agent-sora', content, scope='private'
+            conn, 'proj-demo', 'agent-gamma', content, scope='private'
         )
-        plugin.core.reject(conn, second, 'agent-sora', 'private wrong claim')
+        plugin.core.reject(conn, second, 'agent-gamma', 'private wrong claim')
         accepted = json.loads(plugin.tool_memory_feedback(
-            {'memory_id': first, 'outcome': 'accepted'}, self.ctx('sora')))
+            {'memory_id': first, 'outcome': 'accepted'}, self.ctx('gamma')))
         self.assertFalse(accepted['success'])
         # Same-lane sweep rejects the duplicate directly; feedback stays
         # fail-closed on the terminal-lifecycle check with the private
@@ -604,39 +604,39 @@ class TestToolsAgainstRealStore(ToolTestBase):
         )
         self.assertIsNotNone(plugin.core._active_tombstone_row(
             conn, plugin.core.fingerprint(content), 'proj-demo',
-            scope='private', agent_id='agent-sora'))
+            scope='private', agent_id='agent-gamma'))
 
     def test_reject_tombstones_the_claim(self):
         out = json.loads(plugin.tool_memory_remember(
             {'content': 'the port is 4173'},
-            self.ctx('sora')))
+            self.ctx('gamma')))
         mem_id = out['memory_id']
         rej = json.loads(plugin.tool_memory_reject(
-            {'memory_id': mem_id, 'reason': 'wrong port'}, self.ctx('sora')))
+            {'memory_id': mem_id, 'reason': 'wrong port'}, self.ctx('gamma')))
         self.assertTrue(rej['success'])
         again = json.loads(plugin.tool_memory_remember(
             {'content': 'the port is 4173'},
-            self.ctx('mika')))
+            self.ctx('alpha')))
         self.assertFalse(again['success'])
         self.assertIn('tombstone', again['error'].lower())
 
     def test_supersede_keeps_history(self):
         out = json.loads(plugin.tool_memory_remember(
-            {'content': 'port is 4173'}, self.ctx('sora')))
+            {'content': 'port is 4173'}, self.ctx('gamma')))
         sup = json.loads(plugin.tool_memory_supersede(
             {'memory_id': out['memory_id'], 'new_content': 'port is 4890',
-             'reason': 'port migrated'}, self.ctx('sora')))
+             'reason': 'port migrated'}, self.ctx('gamma')))
         self.assertTrue(sup['success'])
         seen = json.loads(plugin.tool_memory_search(
-            {'query': 'port is 4890'}, self.ctx('mika')))
+            {'query': 'port is 4890'}, self.ctx('alpha')))
         self.assertEqual(len(seen['results']), 1)
 
     def test_feedback_accept_updates_lifecycle(self):
         out = json.loads(plugin.tool_memory_remember(
             {'content': 'wAL mode is required'},
-            self.ctx('sora')))
+            self.ctx('gamma')))
         fb = json.loads(plugin.tool_memory_feedback(
-            {'memory_id': out['memory_id'], 'outcome': 'accepted'}, self.ctx('sora')))
+            {'memory_id': out['memory_id'], 'outcome': 'accepted'}, self.ctx('gamma')))
         self.assertTrue(fb.get('success'), msg=f"feedback failed: {fb}")
         self.assertEqual(fb.get('outcome'), 'accepted')
 
@@ -646,17 +646,17 @@ class TestToolsAgainstRealStore(ToolTestBase):
         # accepted feedback audit, row left as-is, clear held response.
         truth = json.loads(plugin.tool_memory_remember(
             {'content': '9router gateway runs on port 20128'},
-            self.ctx('sora')))
+            self.ctx('gamma')))
         self.assertTrue(truth['success'], truth)
         conn = plugin._get_conn(self.store)
         rival, _ = plugin.core.create_memory(
-            conn, 'proj-demo', 'agent-mika',
+            conn, 'proj-demo', 'agent-alpha',
             '9router gateway runs on port 8080',
             scope='project', lifecycle='candidate')
         conn.commit()
         fb = json.loads(plugin.tool_memory_feedback(
             {'memory_id': rival, 'outcome': 'accepted'},
-            self.ctx('mika')))
+            self.ctx('alpha')))
         self.assertTrue(fb.get('success'), msg=f"feedback failed: {fb}")
         self.assertTrue(fb.get('held'), fb)
         rows = dict(conn.execute(
@@ -680,7 +680,7 @@ class TestToolsAgainstRealStore(ToolTestBase):
         conn.execute("INSERT INTO project (id, name) VALUES ('proj-locked', 'locked')")
         conn.commit()
         locked = {'config': make_config(store_path=self.store, project='locked'),
-                  'profile_name': 'sora'}
+                  'profile_name': 'gamma'}
         remembered = json.loads(plugin.tool_memory_remember(
             {'content': 'must not bypass membership'}, locked))
         searched = json.loads(plugin.tool_memory_search({'query': 'anything'}, locked))
@@ -691,15 +691,15 @@ class TestToolsAgainstRealStore(ToolTestBase):
 
     def test_mutation_cannot_cross_bound_project(self):
         other_ctx = {'config': make_config(store_path=self.store, project='other',
-                                            agent='sora', auto_join=True),
-                     'profile_name': 'sora'}
+                                            agent='gamma', auto_join=True),
+                     'profile_name': 'gamma'}
         plugin.auto_join(other_ctx)
         other_mem = json.loads(plugin.tool_memory_remember(
             {'content': 'other project fact'}, other_ctx))['memory_id']
         rejected = json.loads(plugin.tool_memory_reject(
-            {'memory_id': other_mem, 'reason': 'cross-project attempt'}, self.ctx('sora')))
+            {'memory_id': other_mem, 'reason': 'cross-project attempt'}, self.ctx('gamma')))
         superseded = json.loads(plugin.tool_memory_supersede(
-            {'memory_id': other_mem, 'new_content': 'cross-project rewrite'}, self.ctx('sora')))
+            {'memory_id': other_mem, 'new_content': 'cross-project rewrite'}, self.ctx('gamma')))
         self.assertFalse(rejected['success'])
         self.assertFalse(superseded['success'])
         conn = plugin._get_conn(self.store)
@@ -741,14 +741,14 @@ class TestToolsAgainstRealStore(ToolTestBase):
 
     def test_auto_join_audited_once(self):
         cfg = {'config': make_config(store_path=self.store, project='auditjoin',
-                                     agent='sora', auto_join=True),
-               'profile_name': 'sora'}
+                                     agent='gamma', auto_join=True),
+               'profile_name': 'gamma'}
         plugin.auto_join(cfg)
         plugin.auto_join(cfg)
         conn = plugin._get_conn(self.store)
         n = conn.execute(
             "SELECT COUNT(*) FROM audit_event WHERE action='agent_joined' "
-            "AND project_id='proj-auditjoin' AND actor_agent_id='agent-sora'"
+            "AND project_id='proj-auditjoin' AND actor_agent_id='agent-gamma'"
         ).fetchone()[0]
         self.assertEqual(n, 1)
 
@@ -842,7 +842,7 @@ class TestToolsAgainstRealStore(ToolTestBase):
         cfg = make_config(store_path=str(pathlib.Path(self.tmp.name) / 'nope.db'),
                           project='demo')
         out = json.loads(plugin.tool_memory_remember(
-            {'content': 'x'}, {'config': cfg, 'profile_name': 'sora'}))
+            {'content': 'x'}, {'config': cfg, 'profile_name': 'gamma'}))
         self.assertFalse(out['success'])
         self.assertIn('init', out['error'])
 
@@ -856,7 +856,7 @@ class TestToolsAgainstRealStore(ToolTestBase):
         conn.close()
         cfg = make_config(store_path=future, project='demo')
         out = json.loads(plugin.tool_memory_search(
-            {'query': 'anything'}, {'config': cfg, 'profile_name': 'sora'}))
+            {'query': 'anything'}, {'config': cfg, 'profile_name': 'gamma'}))
         self.assertFalse(out['success'])
         self.assertIn('store open failed', out['error'])
         self.assertIn('invalid migration history', out['error'])
@@ -925,16 +925,16 @@ class TestStabilizationAdditions(unittest.TestCase):
                 "INSERT INTO project (id, name) VALUES ('proj-demo', 'demo')")
             conn.execute(
                 "INSERT INTO agent (id, name, profile_key) "
-                "VALUES ('agent-sora', 'sora', 'sora')")
+                "VALUES ('agent-gamma', 'gamma', 'gamma')")
             conn.execute(
                 "INSERT INTO project_membership (project_id, agent_id, role) "
-                "VALUES ('proj-demo', 'agent-sora', 'owner')")
+                "VALUES ('proj-demo', 'agent-gamma', 'owner')")
             conn.commit()
             conn.close()
             settings = {
                 'store_path': db,
                 'default_project': 'demo',
-                'agent_name': 'sora',
+                'agent_name': 'gamma',
                 'inject': {'budget_chars': 1200, 'max_items': 8},
             }
             config = {'plugins': {'entries': {'memcore': {
@@ -942,7 +942,7 @@ class TestStabilizationAdditions(unittest.TestCase):
             provider = MemCoreMemoryProvider()
             provider._load_config = lambda: config
             provider.initialize('session-h9', hermes_home=tmp.name,
-                                platform='cli', agent_identity='sora')
+                                platform='cli', agent_identity='gamma')
 
             opened = []
             real_get_conn = agent_plugin._get_conn
@@ -1016,7 +1016,7 @@ class TestToolHostilePayloads(ToolTestBase):
         for name in self.TOOLS:
             handler = self.handler(name)
             for bad in (None, [1, 2], 'x', 123):
-                out = json.loads(handler(bad, self.ctx('sora')))
+                out = json.loads(handler(bad, self.ctx('gamma')))
                 self.assertFalse(out['success'], (name, bad))
 
     def test_wrong_typed_string_args_return_error_json(self):
@@ -1029,7 +1029,7 @@ class TestToolHostilePayloads(ToolTestBase):
             'memory_feedback': {'memory_id': 123, 'outcome': 'accepted'},
         }
         for name, args in cases.items():
-            out = json.loads(self.handler(name)(args, self.ctx('sora')))
+            out = json.loads(self.handler(name)(args, self.ctx('gamma')))
             self.assertFalse(out['success'], (name, args))
 
     def test_native_provider_semantic_tool_hostile_args(self):

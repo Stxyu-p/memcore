@@ -1585,7 +1585,7 @@ class TestImport(CoreTestBase):
         self.assertEqual(conn_changes, before)
 
     def test_import_skips_claim_already_present_from_other_write_path(self):
-        content = 'manual memory already covers migration claim'
+        content = 'mabetal memory already covers migration claim'
         core.create_memory(
             self.conn, self.project, self.alice, content, scope='project'
         )

@@ -12,8 +12,6 @@ from typing import Any
 
 from . import store
 from .write import (
-    CORROBORATE_ACCEPT_N,
-    GOLDEN_N,
     MemCoreError,
     _audit,
     _now,
@@ -249,9 +247,6 @@ def inspect_governance_health(conn) -> dict:
         "SELECT name, COUNT(*), GROUP_CONCAT(id, ',') FROM project "
         "GROUP BY name HAVING COUNT(*) > 1 ORDER BY name"
     ).fetchall()
-    report["corroboration"] = store.corroboration_funnel(
-        conn, accept_n=CORROBORATE_ACCEPT_N, golden_n=GOLDEN_N
-    )
     grad_cands = skill_graduation_candidates(conn, include_content=False)
     report["skill_graduation"] = {
         "candidate_count": len(grad_cands),

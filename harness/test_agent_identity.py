@@ -1,6 +1,6 @@
 """Nobody has to name an agent: the store decides, and an explicit name wins.
 
-The MCP server used to default to the literal agent "sora" — a stranger's name
+The MCP server used to default to the literal agent "gamma" — a stranger's name
 that is not registered in a fresh store, so all 22 tools failed with
 PermissionError while the real store silently acted as that agent.
 """

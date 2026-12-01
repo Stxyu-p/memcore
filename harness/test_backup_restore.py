@@ -164,7 +164,7 @@ class TestBackupCreation(BackupBase):
 
     def test_prune_never_deletes_foreign_files(self):
         self.backup_dir().mkdir(parents=True, exist_ok=True)
-        foreign = self.backup_dir() / 'memory-pre-manual-20260101.db'
+        foreign = self.backup_dir() / 'memory-pre-mabetal-20260101.db'
         foreign.write_bytes(b'hand placed backup')
         store.backup_store(self.db_path, keep=1)
         self.assertTrue(foreign.exists())
@@ -927,49 +927,6 @@ class TestCorroborationFunnel(unittest.TestCase):
                 'VALUES (?, ?, ?)', (self.project, f'agent-{name}', 'member'),
             )
         self.conn.commit()
-
-    def test_funnel_counts_distinct_writers(self):
-        self._agents('a', 'b', 'c')
-        core.create_memory(self.conn, self.project, 'agent-a', 'shared claim', scope='private')
-        core.create_memory(self.conn, self.project, 'agent-b', 'shared claim', scope='private')
-        core.create_memory(self.conn, self.project, 'agent-c', 'lone claim', scope='private')
-        funnel = store.corroboration_funnel(self.conn)
-        self.assertEqual(funnel['fingerprints'], 2)
-        self.assertEqual(funnel['at_1'], 1)
-        self.assertEqual(funnel['at_2'], 1)
-        self.assertEqual(funnel['at_accept'], 0)
-
-    def test_funnel_sees_reachable_accept(self):
-        self._agents('a', 'b', 'c')
-        for agent in ('agent-a', 'agent-b', 'agent-c'):
-            core.create_memory(self.conn, self.project, agent, 'same claim', scope='private')
-        funnel = store.corroboration_funnel(self.conn)
-        self.assertTrue(funnel['reachable'])
-        self.assertEqual(funnel['at_accept'], 1)
-
-    def test_tombstoned_copies_still_count_but_cannot_promote(self):
-        """Funnel counts live rows; promotion is vetoed elsewhere. The two must agree."""
-        self._agents('a', 'b', 'c')
-        for agent in ('agent-a', 'agent-b', 'agent-c'):
-            core.create_memory(self.conn, self.project, agent, 'doomed claim', scope='private')
-        funnel = store.corroboration_funnel(self.conn)
-        self.assertEqual(funnel['at_accept'], 1)
-        fp = core.fingerprint('doomed claim')
-        outcome = core.maybe_auto_corrob(self.conn, self.project, fp, 'agent-a')
-        self.assertEqual(outcome['action'], 'accepted')
-        # a tombstone filed afterwards must veto the next sweep
-        core.reject(self.conn, outcome['canonical'], 'agent-a', reason='wrong')
-        outcome2 = core.maybe_auto_corrob(self.conn, self.project, fp, 'agent-a')
-        self.assertEqual(outcome2['action'], 'vetoed')
-
-    def test_funnel_never_contains_memory_text(self):
-        self._agents('a')
-        core.create_memory(
-            self.conn, self.project, 'agent-a',
-            'SECRETCANARY funnel content probe', scope='private',
-        )
-        self.assertNotIn('SECRETCANARY', str(store.corroboration_funnel(self.conn)))
-
 
 class TestHostileBackupArgs(BackupBase):
     """Wave-1: hostile keep/age/count values must never crash the backup API."""

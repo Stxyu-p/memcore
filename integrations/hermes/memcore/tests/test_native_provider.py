@@ -479,7 +479,7 @@ class NativeProviderTest(unittest.TestCase):
         self.assertEqual(len(llm.calls), 1)
 
         # A later turn must not spend another model call on an automatically
-        # deferred event. Deferred items are left for explicit/manual review.
+        # deferred event. Deferred items are left for explicit/mabetal review.
         p.sync_turn(
             'remember that compact mode is preferred', 'Noted.',
             session_id='auto-defer-trigger'

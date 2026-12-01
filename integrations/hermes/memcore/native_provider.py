@@ -109,7 +109,7 @@ class MemCoreMemoryProvider(MemoryProvider):
         if self._plugin_llm is None:
             logger.warning(
                 'MemCore semantic auto-review requested but Hermes plugin LLM facade is unavailable; '
-                'events will remain pending for manual review'
+                'events will remain pending for mabetal review'
             )
             return
         try:

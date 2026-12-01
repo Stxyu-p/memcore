@@ -303,7 +303,6 @@ def _process_pending_event(conn, event_id):
             decision_created='private_candidate' if is_tainted else 'private_accepted',
             decision_accepted=None if is_tainted else 'private_accepted',
             auto_accept_reason=None if is_tainted else 'explicit durable signal auto-accept',
-            extra_sweep=is_tainted,
         )
         return result, False
 

@@ -81,7 +81,7 @@ class TestRecall2dot0(unittest.TestCase):
         hit, rows = self._search_hit('ทีมมีใครบ้าง', 'alpha')
         self.assertTrue(hit, f'Expected hit for "ทีม" query, got rows: {rows}')
 
-    def test_alias_pi_chok_thai(self):
+    def test_alias_owner_thai(self):
         """'เจ้าของ' -> 'thai' makes paraphrase query hit."""
         hit, rows = self._search_hit('คุยกับเจ้าของภาษาอะไร', 'Thai')
         self.assertTrue(hit, f'Expected hit for "เจ้าของ" query, got rows: {rows}')

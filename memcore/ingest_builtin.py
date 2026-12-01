@@ -26,7 +26,7 @@ def _private_claim_ids(conn, project_id, agent_id, claim_fp, *, active_only=Fals
         return matches
 
     # Migration 0010 backfills existing stores and all engine writes maintain the
-    # column. This fallback only covers manual/external inserts that omitted it;
+    # column. This fallback only covers mabetal/external inserts that omitted it;
     # repair those rows once so future lookups stay on the indexed fast path.
     legacy = conn.execute(
         'SELECT m.id, v.content FROM memory m '
@@ -65,7 +65,7 @@ def _admit_journal_candidate(conn, event_id, project_id, agent_id,
                              candidate_content, *, idempotency_key, reason,
                              decision_created, decision_accepted=None,
                              decision_duplicate='duplicate',
-                             auto_accept_reason=None, extra_sweep=False,
+                             auto_accept_reason=None,
                              analysis_id=None):
     """Duplicate-merge → create → auto-accept/hold → derivation → event update.
 
@@ -78,7 +78,6 @@ def _admit_journal_candidate(conn, event_id, project_id, agent_id,
     - decision_accepted: the decision when auto_accept transitioned the row.
     - auto_accept_reason: when set, run core.auto_accept (gate → hold →
       accept → sweep) and handle its hold outcome.
-    - extra_sweep: run one maybe_auto_corrob sweep when auto_accept did NOT
       run (the low-confidence candidate path may complete a corroboration
       set started by other agents).
     """
@@ -138,8 +137,6 @@ def _admit_journal_candidate(conn, event_id, project_id, agent_id,
                 result['analysis_id'] = analysis_id
             return result
         decision = decision_accepted or decision_created
-    elif extra_sweep:
-        core.maybe_auto_corrob(conn, project_id, claim_fp, agent_id)
     conn.execute(
         "INSERT INTO ingest_derivation "
         "(event_id, memory_id, relation, created_at) VALUES (?, ?, 'created', ?)",

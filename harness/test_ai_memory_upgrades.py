@@ -29,7 +29,7 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         self.conn.execute(
             "INSERT INTO project (id, name) VALUES ('proj-u', 'upgrade-proj')"
         )
-        for name, role in (('sora', 'owner'), ('mika', 'member')):
+        for name, role in (('gamma', 'owner'), ('alpha', 'member')):
             aid = f'agent-{name}'
             self.conn.execute(
                 'INSERT INTO agent (id, name, profile_key) VALUES (?, ?, ?)',
@@ -71,7 +71,7 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         mid, vid = core.create_memory(
             self.conn,
             'proj-u',
-            'agent-sora',
+            'agent-gamma',
             f'Core facade in `{rel_target}:19` synchronizes submodule attributes',
             scope='project',
             lifecycle='accepted',
@@ -92,7 +92,7 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         mid_out, _ = core.create_memory(
             self.conn,
             'proj-u',
-            'agent-sora',
+            'agent-gamma',
             f'Outside file `{outside_file}` must not auto-bind when outside cwd',
             scope='project',
             lifecycle='accepted',
@@ -112,7 +112,7 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         mid_backed, _ = core.create_memory(
             self.conn,
             'proj-u',
-            'agent-sora',
+            'agent-gamma',
             'Upstream timeout is 5000 milliseconds',
             scope='project',
             lifecycle='accepted',
@@ -122,7 +122,7 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         mid_unver, _ = core.create_memory(
             self.conn,
             'proj-u',
-            'agent-sora',
+            'agent-gamma',
             'Upstream retry count is 4 attempts',
             scope='project',
             lifecycle='accepted',
@@ -130,14 +130,14 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         )
 
         # In standard mode, both can be found
-        std_hits = core.search(self.conn, 'proj-u', 'agent-sora', 'Upstream', limit=10)
+        std_hits = core.search(self.conn, 'proj-u', 'agent-gamma', 'Upstream', limit=10)
         std_ids = [r[0] for r in std_hits]
         self.assertIn(mid_backed, std_ids)
         self.assertIn(mid_unver, std_ids)
 
         # In strict mode, only verified + current (mid_backed) is returned
         strict_hits = core.search(
-            self.conn, 'proj-u', 'agent-sora', 'Upstream', limit=10, mode='strict'
+            self.conn, 'proj-u', 'agent-gamma', 'Upstream', limit=10, mode='strict'
         )
         self.assertEqual([r[0] for r in strict_hits], [mid_backed])
 
@@ -145,13 +145,13 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         tracked.write_text('TIMEOUT_MS = 9000\n', encoding='utf-8')
 
         # Standard search projects freshness='stale' at read time without DB writes
-        std_after = core.search(self.conn, 'proj-u', 'agent-sora', 'Upstream timeout', limit=5)
+        std_after = core.search(self.conn, 'proj-u', 'agent-gamma', 'Upstream timeout', limit=5)
         self.assertEqual(std_after[0][0], mid_backed)
         self.assertEqual(std_after[0][4], 'stale')
 
         # Strict mode drops mid_backed immediately because its source file drifted
         strict_after = core.search(
-            self.conn, 'proj-u', 'agent-sora', 'Upstream', limit=10, mode='strict'
+            self.conn, 'proj-u', 'agent-gamma', 'Upstream', limit=10, mode='strict'
         )
         self.assertEqual(strict_after, [])
 
@@ -161,7 +161,7 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         mid, _ = core.create_memory(
             self.conn,
             'proj-u',
-            'agent-sora',
+            'agent-gamma',
             'Configure PRAGMA busy_timeout = 5000 before opening concurrent writers',
             scope='project',
             lifecycle='accepted',
@@ -172,7 +172,7 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         hits = core.search(
             self.conn,
             'proj-u',
-            'agent-mika',
+            'agent-alpha',
             'troubleshooting locked errors parallel',
             limit=5,
         )
@@ -188,7 +188,7 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         core.supersede(
             self.conn,
             mid,
-            'agent-sora',
+            'agent-gamma',
             'Configure PRAGMA busy_timeout = 8000 before opening concurrent writers',
             reason='raised timeout',
             auto_source_file=False,
@@ -196,7 +196,7 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         hits_after = core.search(
             self.conn,
             'proj-u',
-            'agent-mika',
+            'agent-alpha',
             'troubleshooting locked errors parallel',
             limit=5,
         )
@@ -210,7 +210,7 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         mid, v1_id = core.create_memory(
             self.conn,
             'proj-u',
-            'agent-sora',
+            'agent-gamma',
             'Analytics warehouse uses port 5432',
             scope='project',
             lifecycle='accepted',
@@ -227,7 +227,7 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         v2_id = core.supersede(
             self.conn,
             mid,
-            'agent-sora',
+            'agent-gamma',
             'Analytics warehouse uses port 6432 via PgBouncer',
             reason='switched to pgbouncer',
             auto_source_file=False,
@@ -247,37 +247,37 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         self.conn.commit()
 
         # Default search sees current version (6432)
-        live_hits = core.search(self.conn, 'proj-u', 'agent-mika', 'Analytics warehouse port', limit=5)
+        live_hits = core.search(self.conn, 'proj-u', 'agent-alpha', 'Analytics warehouse port', limit=5)
         self.assertEqual(len(live_hits), 1)
         self.assertIn('6432', live_hits[0][5])
 
         # Point-in-time search as_of t_mid sees v1 (5432)
         past_hits = core.search(
-            self.conn, 'proj-u', 'agent-mika', 'Analytics warehouse port', limit=5, as_of=t_mid
+            self.conn, 'proj-u', 'agent-alpha', 'Analytics warehouse port', limit=5, as_of=t_mid
         )
         self.assertEqual(len(past_hits), 1)
         self.assertIn('5432', past_hits[0][5])
 
         # Historical mode surfaces superseded version when querying for 5432
         hist_hits = core.search(
-            self.conn, 'proj-u', 'agent-mika', 'Analytics warehouse 5432', limit=5, mode='historical'
+            self.conn, 'proj-u', 'agent-alpha', 'Analytics warehouse 5432', limit=5, mode='historical'
         )
         self.assertTrue(any('5432' in r[5] and r[2] == 'superseded' for r in hist_hits))
 
         # Delta search with changed_since after t2 returns nothing; at t2 returns mid
         delta_after = core.search(
-            self.conn, 'proj-u', 'agent-mika', '', limit=5, changed_since='2026-10-05T00:00:00Z'
+            self.conn, 'proj-u', 'agent-alpha', '', limit=5, changed_since='2026-10-05T00:00:00Z'
         )
         self.assertEqual(delta_after, [])
         delta_hit = core.search(
-            self.conn, 'proj-u', 'agent-mika', '', limit=5, changed_since='2026-09-20T00:00:00Z'
+            self.conn, 'proj-u', 'agent-alpha', '', limit=5, changed_since='2026-09-20T00:00:00Z'
         )
         self.assertEqual([r[0] for r in delta_hit], [mid])
 
     # ── 4. Layer-3 Progressive Disclosure (get_memories & max_tokens) ──────
 
     def test_get_memories_and_max_tokens_progressive_packing(self):
-        with client.MemCore(db_path=self.db_path, project='proj-u', agent='agent-sora') as mc:
+        with client.MemCore(db_path=self.db_path, project='proj-u', agent='agent-gamma') as mc:
             m1 = mc.remember(
                 'Primary Redis cluster runs on port 6379 with TLS enabled and strict ACLs across all worker nodes in production.',
                 memory_type='fact',
@@ -289,7 +289,7 @@ class AiMemoryUpgradesTest(unittest.TestCase):
                 memory_type='decision',
                 auto_source_file=False,
             )
-            # Private memory owned by sora
+            # Private memory owned by gamma
             m_priv = mc.remember(
                 'Sora private debug scratchpad note for Redis',
                 memory_type='note',
@@ -313,15 +313,15 @@ class AiMemoryUpgradesTest(unittest.TestCase):
             for p in packed:
                 self.assertIn('estimated_tokens', p)
 
-        # Scope confinement check: agent-mika must not fetch agent-sora's private memory
-        mika_fetched = core.get_memories(
-            self.conn, 'proj-u', 'agent-mika', [m1, m_priv]
+        # Scope confinement check: agent-alpha must not fetch agent-gamma's private memory
+        alpha_fetched = core.get_memories(
+            self.conn, 'proj-u', 'agent-alpha', [m1, m_priv]
         )
-        self.assertEqual([item['id'] for item in mika_fetched], [m1])
+        self.assertEqual([item['id'] for item in alpha_fetched], [m1])
 
         # MCP tool memory_get integration check
         os.environ['MEMCORE_DB_PATH'] = self.db_path
-        os.environ['MEMCORE_AGENT'] = 'agent-mika'
+        os.environ['MEMCORE_AGENT'] = 'agent-alpha'
         try:
             mcp_res = mcp_server._tool_get({
                 'memory_ids': [m1],
@@ -341,7 +341,7 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         mid_priv_tag, _ = core.create_memory(
             self.conn,
             'proj-u',
-            'agent-sora',
+            'agent-gamma',
             'Connect to internal host <private>db-prod-01.internal.corp</private> on port 5432',
             scope='project',
             memory_type='decision',
@@ -361,13 +361,13 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         core.reject_value(
             self.conn,
             'proj-u',
-            'agent-sora',
+            'agent-gamma',
             'Never use legacy port 3306',
             reason='MySQL was decommissioned in Q2',
         )
 
         # Default export remains flat and byte-compatible
-        rows = export_mod.rank_for_export(self.conn, 'proj-u', 'agent-sora', 40)
+        rows = export_mod.rank_for_export(self.conn, 'proj-u', 'agent-gamma', 40)
         flat_md = export_mod.render(rows, 'Shared project memory', 'upgrade-proj')
         self.assertNotIn('## Architectural Decisions', flat_md)
         self.assertNotIn('## Do Not Repeat', flat_md)
@@ -377,7 +377,7 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         export_mod.export(
             self.conn,
             'proj-u',
-            'agent-sora',
+            'agent-gamma',
             out_path=out_file,
             grouped=True,
             include_tombstones=True,
@@ -395,7 +395,7 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         mid, _ = core.create_memory(
             self.conn,
             'proj-u',
-            'agent-sora',
+            'agent-gamma',
             canary_secret,
             scope='project',
             memory_type='decision',
@@ -434,7 +434,7 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         # 1. Source-backed memory through client.MemCore
         src_path = (pathlib.Path(self.tmpdir) / 'sdk_target.py').resolve()
         src_path.write_text('VALUE = 100\n', encoding='utf-8')
-        with client.MemCore(db_path=self.db_path, project='proj-u', agent='agent-sora') as mc:
+        with client.MemCore(db_path=self.db_path, project='proj-u', agent='agent-gamma') as mc:
             mem = mc.remember(
                 'Configuration value is 100',
                 source_file=str(src_path),
@@ -454,7 +454,7 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         # 2. get_memories on read-only connection must never crash with AttributeError
         ro_conn = store.open_store_readonly(self.db_path)
         try:
-            mems = core.get_memories(ro_conn, 'proj-u', 'agent-sora', [mem], record_access=True)
+            mems = core.get_memories(ro_conn, 'proj-u', 'agent-gamma', [mem], record_access=True)
             self.assertEqual(len(mems), 1)
             self.assertEqual(mems[0]['id'], mem)
         finally:
@@ -463,7 +463,7 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         # 3. MCP tool memory_search without query (delta sync via changed_since)
         t_before = '2026-09-01T00:00:00Z'
         os.environ['MEMCORE_DB_PATH'] = self.db_path
-        os.environ['MEMCORE_AGENT'] = 'agent-sora'
+        os.environ['MEMCORE_AGENT'] = 'agent-gamma'
         try:
             mcp_res = mcp_server._tool_search({
                 "changed_since": t_before,

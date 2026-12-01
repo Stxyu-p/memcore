@@ -266,42 +266,6 @@ class ContradictionGateTests(unittest.TestCase):
         ).fetchall()
         self.assertEqual(len(audit), 1)
 
-    def test_corrob_blocked(self):
-        """Third writer completing corroboration while contradiction exists → maybe_auto_corrob returns contradiction_hold."""
-        from memcore import core
-
-        # Seed two writers with same claim
-        core.create_memory(
-            self.conn, 'proj-test', 'agent-alice',
-            'ใช้ gateway 9router',
-            scope='project', lifecycle='accepted',
-        )
-        core.create_memory(
-            self.conn, 'proj-test', 'agent-bob',
-            'ใช้ gateway 9router',
-            scope='project', lifecycle='accepted',
-        )
-        # Add a contradictory memory. A candidate so the fixture keeps control
-        # of the lifecycle: an 'accepted' contradicting claim is held as
-        # conflict by create_memory now, which would change what this test
-        # is actually measuring (the corroboration gate, not create).
-        core.create_memory(
-            self.conn, 'proj-test', 'agent-carol',
-            'ห้ามใช้ gateway 9router',
-            scope='project', lifecycle='candidate',
-        )
-
-        # Now third writer of the original claim tries to trigger corroboration
-        claim_fp = core.fingerprint('ใช้ gateway 9router')
-        result = core.maybe_auto_corrob(self.conn, 'proj-test', claim_fp, 'agent-carol')
-        self.assertEqual(result.get('action'), 'contradiction_hold')
-        self.assertNotEqual(result.get('action'), 'accepted')
-        # Check audit
-        audit = self.conn.execute(
-            "SELECT action FROM audit_event WHERE action='contradiction-hold'"
-        ).fetchall()
-        self.assertEqual(len(audit), 1)
-
     def test_tombstone_between_precheck_and_commit(self):
         """Pre-check clean, then tombstone created before commit → commit refuses, veto wins."""
         from memcore import core, store

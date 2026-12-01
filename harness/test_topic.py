@@ -340,7 +340,7 @@ class TestTopicFreshnessPolicy(unittest.TestCase):
             self.conn, self.pid, self.aid, "slow reference", scope="project",
             lifecycle="accepted", topics=["slow-topic"],
         )
-        # Age the memories manually for a deterministic test (move updated_at back 10 days)
+        # Age the memories mabetally for a deterministic test (move updated_at back 10 days)
         import datetime
         old = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=10)).isoformat()
         self.conn.execute("UPDATE memory SET updated_at=? WHERE id IN (?,?)", (old, m_fast, m_slow))

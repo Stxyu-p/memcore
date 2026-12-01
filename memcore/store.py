@@ -66,7 +66,6 @@ from .store_errors import (
 )
 
 from .store_seals import (
-    corroboration_funnel,
     _active_provenance_key,
     seal_event,
     verify_event_seal,

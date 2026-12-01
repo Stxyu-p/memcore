@@ -44,19 +44,19 @@ def run_e2e():
 
         # 1. Provision Project and Agents
         conn.execute("INSERT INTO project(id, name) VALUES ('proj-prod', 'Production Fleet')")
-        conn.execute("INSERT INTO agent(id, name, profile_key) VALUES ('mika', 'Mika', 'mika')")
+        conn.execute("INSERT INTO agent(id, name, profile_key) VALUES ('alpha', 'Mika', 'alpha')")
         conn.execute("INSERT INTO agent(id, name, profile_key) VALUES ('choke', 'Choke', 'choke')")
-        conn.execute("INSERT INTO project_membership(project_id, agent_id, role) VALUES ('proj-prod', 'mika', 'owner')")
+        conn.execute("INSERT INTO project_membership(project_id, agent_id, role) VALUES ('proj-prod', 'alpha', 'owner')")
         conn.execute("INSERT INTO project_membership(project_id, agent_id, role) VALUES ('proj-prod', 'choke', 'member')")
         conn.commit()
-        print("[Phase 1] Provisioned 'proj-prod' with agents 'mika' (owner) & 'choke' (member).")
+        print("[Phase 1] Provisioned 'proj-prod' with agents 'alpha' (owner) & 'choke' (member).")
 
         # 2. Ingest Memories with Governed Triples
         print("\n[Phase 2] Ingesting Canonical Memories with Governed Triples...")
         m1_id, m1_v1 = create_memory(
             conn,
             project_id="proj-prod",
-            agent_id="mika",
+            agent_id="alpha",
             content="Analytics backend microservice listens on port 9440 using TLS",
             scope="project",
             memory_type="fact",
@@ -84,11 +84,11 @@ def run_e2e():
 
         # 3. Multilingual Lexical Recall
         print("\n[Phase 3] Testing Multilingual Lexical Recall (English & Thai)...")
-        en_hits = recall(conn, project_id="proj-prod", agent_id="mika", query="analytics port 9440", limit=5)
+        en_hits = recall(conn, project_id="proj-prod", agent_id="alpha", query="analytics port 9440", limit=5)
         print(f"  -> Recall English ('analytics port 9440'): found {len(en_hits)} candidates.")
         assert any(h[0] == m1_id for h in en_hits), "m1 not found in English recall"
 
-        th_hits = recall(conn, project_id="proj-prod", agent_id="mika", query="ห้ามแตะต้องฐานข้อมูล", limit=5)
+        th_hits = recall(conn, project_id="proj-prod", agent_id="alpha", query="ห้ามแตะต้องฐานข้อมูล", limit=5)
         print(f"  -> Recall Thai ('ห้ามแตะต้องฐานข้อมูล'): found {len(th_hits)} candidates.")
         assert any(h[0] == m2_id for h in th_hits), "m2 not found in Thai recall"
 
@@ -97,7 +97,7 @@ def run_e2e():
         m1_v2 = supersede(
             conn,
             memory_id=m1_id,
-            agent_id="mika",
+            agent_id="alpha",
             new_content="Analytics backend microservice migrated to port 9443 using mTLS",
             reason="Port conflict with telemetry worker",
             triples=[("analytics_backend", "port", "9443"), ("analytics_backend", "protocol", "mTLS")]
@@ -114,11 +114,11 @@ def run_e2e():
         reject_value(
             conn,
             project_id="proj-prod",
-            agent_id="mika",
+            agent_id="alpha",
             content="Deploy Kafka cluster on edge nodes",
             reason="Architecture decision: RabbitMQ only on edge nodes"
         )
-        t_list = list_tombstones(conn, project_id="proj-prod", agent_id="mika")
+        t_list = list_tombstones(conn, project_id="proj-prod", agent_id="alpha")
         print(f"  -> Active project tombstones installed: {len(t_list)}")
 
         tombstone_triggered = False
@@ -142,7 +142,7 @@ def run_e2e():
             create_memory(
                 conn,
                 project_id="proj-prod",
-                agent_id="mika",
+                agent_id="alpha",
                 content=f"Historical telemetry gateway metric configuration rule {chr(65+i)}",
                 scope="project",
                 memory_type="fact",
@@ -153,7 +153,7 @@ def run_e2e():
         conn.execute("UPDATE memory_version SET created_at = datetime('now', '-45 days') WHERE content LIKE 'Historical telemetry%'")
         conn.commit()
 
-        comp_res = compact_project_memories(conn, project_id="proj-prod", agent_id="mika", older_than_days=14)
+        comp_res = compact_project_memories(conn, project_id="proj-prod", agent_id="alpha", older_than_days=14)
         print(f"  -> Compaction executed: {comp_res['compacted_count']} memories compacted into {comp_res['new_memory_id']}.")
         assert comp_res["compacted_count"] == 3
 

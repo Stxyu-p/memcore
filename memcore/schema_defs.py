@@ -135,7 +135,7 @@ END;
 # rebuild to be consistent, and for normalized timestamps going forward).
 _ISO_NORMALIZE = """
 -- Guard: reject malformed timestamps. Engine writes ISO 8601 Z explicitly;
--- legacy datetime('now') values (defaults, manual SQL) remain accepted.
+-- legacy datetime('now') values (defaults, mabetal SQL) remain accepted.
 CREATE TRIGGER IF NOT EXISTS memory_version_created_at_iso BEFORE INSERT ON memory_version
 WHEN new.created_at NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]'
  AND new.created_at NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z'
@@ -150,7 +150,7 @@ CREATE TABLE IF NOT EXISTS ingest_event (
     project_id        TEXT NOT NULL REFERENCES project(id),
     agent_id          TEXT NOT NULL REFERENCES agent(id),
     session_id        TEXT NOT NULL DEFAULT '',
-    event_type        TEXT NOT NULL CHECK (event_type IN ('turn','memory_write','delegation','session_end','manual')),
+    event_type        TEXT NOT NULL CHECK (event_type IN ('turn','memory_write','delegation','session_end','mabetal')),
     user_content      TEXT NOT NULL DEFAULT '',
     assistant_content TEXT NOT NULL DEFAULT '',
     metadata          TEXT NOT NULL DEFAULT '{}',

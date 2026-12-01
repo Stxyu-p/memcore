@@ -693,7 +693,6 @@ def tool_memory_remember(args, ctx=None):
             source_file=args.get('source_file'),
             source_commit=args.get('source_commit'),
             idempotency_key=f'remember:{pid}:agent-{agent_name}:{fp}')
-        core.maybe_auto_corrob(conn, pid, fp, 'agent-' + agent_name)
         conn.commit()
         receipt = f"🧠 [MemCore: remembered {mem_type} #{mem_id}]"
         return _tool_ok(memory_id=mem_id, version_id=ver_id, scope=scope, receipt=receipt)

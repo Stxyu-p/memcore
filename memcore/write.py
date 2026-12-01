@@ -47,17 +47,9 @@ from .write_support import (
 )
 
 from .write_corroboration import (
-    CORROBORATE_ACCEPT_N,
-    GOLDEN_N,
     HIGH_CONFIDENCE_ACCEPT,
-    corroboration_members,
     accept_memory,
     auto_accept,
-    set_golden,
-    _corrob_conflict_hits,
-    _corrob_veto,
-    _promote_canonical,
-    maybe_auto_corrob,
 )
 
 from .write_governance import (

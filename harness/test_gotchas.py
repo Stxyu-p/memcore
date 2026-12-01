@@ -12,7 +12,7 @@ class TestGotchas(unittest.TestCase):
         self.conn = sqlite3.connect(":memory:")
         store.apply_migrations(self.conn)
         self.conn.execute("INSERT INTO project (id, name) VALUES ('proj-1', 'Test Project')")
-        self.conn.execute("INSERT INTO agent (id, name, profile_key) VALUES ('agent-1', 'Mika', 'mika-profile')")
+        self.conn.execute("INSERT INTO agent (id, name, profile_key) VALUES ('agent-1', 'Mika', 'alpha-profile')")
         self.conn.execute(
             "INSERT INTO agent (id, name, profile_key) VALUES ('agent-2', 'Nora', 'nora-profile')"
         )

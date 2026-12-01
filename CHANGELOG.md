@@ -6,6 +6,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-01
+
+### Removed
+- **Corroboration and the Golden Rule tier.** Both lanes counted *distinct
+  writing agents* for one claim (3 to auto-accept, 5 to crown), so a store with
+  a single agent could never reach either threshold — the funnel reported
+  `at_2=0 at_accept>=3=0 at_golden>=5=0` on every store that ever ran it. Gone:
+  `maybe_auto_corrob`, `corroboration_members`, `set_golden`, `_promote_canonical`,
+  the `corroborate` / `golden-list` commands, the doctor funnel section, and the
+  `extra_sweep` plumbing that only fed the sweep. `accept_memory` and
+  `auto_accept` (the lanes that actually run) are untouched.
+- **Fleet-specific identifiers.** Query-alias entries that encoded a person or a
+  specific multi-agent roster were removed; the functional Thai→English bridges
+  stay, so recall behaviour is unchanged. Test fixtures now use neutral names.
+
+### Changed
+- **`auto_accept` no longer returns a `sweep` key** — there is no sweep. Callers
+  read `held` / `accepted` / `transitioned` only.
+- `pinned` / `critical` are no longer written by any lane. The columns and their
+  recall-ordering guarantee remain (a row pinned directly still leads the list),
+  but nothing crowns a row automatically any more.
+
 ## [2.14.0] - 2026-12-01
 
 ### Added
@@ -223,10 +245,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.11.0] - 2026-11-09
 
 ### Added
-- **Trace-to-skill mining from trimtok telemetry (`memcore crystallize --from-traces`).**
-  Reads `~/.trimtok/usage.jsonl` read-only, normalizes each command into a
+- **Trace-to-skill mining from the CLI compressor telemetry (`memcore crystallize --from-traces`).**
+  Reads `~/.the CLI compressor/usage.jsonl` read-only, normalizes each command into a
   signature (`cd X && uv run pytest tests/a.py` -> `uv run pytest`), and keeps
-  signatures with repeated runs that trimtok handled without reverting. Emits a
+  signatures with repeated runs that the CLI compressor handled without reverting. Emits a
   compliant `SKILL.md` per workflow into the Markdown vault. Mining is evidence,
   not verification: proof status is forced to `unverified`, `exit_code` is
   `null`, and a `## Evidence` block states the observed runs, clean runs, date
@@ -293,8 +315,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Terminal Injection Guard (`_TAINTED_CMD_RE`):**
   - Closes the critical security gap where indirect prompt injection commands (`curl`, `wget`, `git clone`, `Invoke-WebRequest`, `iwr`) executed via `terminal` previously escaped untrusted tool detection. All external network fetches now stamp `tainted: True`, vetoing auto-accept lanes and forcing memories to remain strictly quarantined as `candidate`.
-- **Trimtok Live Telemetry Integration:**
-  - `_event_metadata` now automatically queries and attaches live Trimtok compression metrics (`trimtok v5.X usage: ... events, ... folds, ... chars saved`) into MemCore turn events and audit journals.
+- **the CLI compressor Live Telemetry Integration:**
+  - `_event_metadata` now automatically queries and attaches live the CLI compressor compression metrics (`the CLI compressor v5.X usage: ... events, ... folds, ... chars saved`) into MemCore turn events and audit journals.
 - **Idempotent Migration Runner:**
   - Migration execution handles duplicate column errors gracefully, preventing operational failures when replaying migrations against partially upgraded schemas.
 
@@ -849,7 +871,7 @@ Recall-window diversity and honest trust labels.
 - `GOLDEN_N = 5` is unreachable on this fleet (the owner is a human and wrote 2
   memories, so no claim can reach 5 distinct writers). Measured that lowering it
   to 4 changes recall output by **zero bytes** — `build_recall_block`'s
-  `PINNED_MAX_SHARE` already caps the pinned tier. Left at 5 with a `ponytail:`
+  `PINNED_MAX_SHARE` already caps the pinned tier. Left at 5 with a `the hot-path pass:`
   note rather than changing a threshold that provably does nothing.
 
 ### Validation
@@ -919,12 +941,12 @@ Recall-quality and write-governance hardening pass, plus fleet-wide auto-learn.
 
 ## [0.8.1] - 2026-10-07
 
-Hardening, recall quality, and performance release: Recall 2.0 with Thai bigram de-gluing and fleet alias expansion, continuous decay/salience ranking with Ebbinghaus forgetting curves, pre-emptive rejection guards with duplicate sweeping, edge-case sadist adversarial robustness suite, and Ponytail hot-path performance optimizations.
+Hardening, recall quality, and performance release: Recall 2.0 with Thai bigram de-gluing and fleet alias expansion, continuous decay/salience ranking with Ebbinghaus forgetting curves, pre-emptive rejection guards with duplicate sweeping, edge-case sadist adversarial robustness suite, and the hot-path pass hot-path performance optimizations.
 
 ### Added
 - **Recall 2.0 Engine (Lanes 3.1 & 3.2)**:
   - Thai character bigram de-gluing (`_thai_bigrams`): generates character 2-gram prefix terms for unspaced Thai queries, bridging SQLite `unicode61` tokenizer limitations without external dependencies.
-  - Fleet alias expansion map (`_expand_aliases`): query-side alias resolution mapping colloquial references to canonical fleet terms (`'AI gateway' -> '9router'`, `'ทีม' -> 'fleet roster'`, `'เจ้าของ' -> 'thai'`, `'สแกน' -> 'scan pacing'`).
+  - Fleet alias expansion map (`_expand_aliases`): query-side alias resolution mapping colloquial references to canonical fleet terms (`'AI gateway' -> 'the local AI gateway'`, `'ทีม' -> 'fleet roster'`, `'เจ้าของ' -> 'thai'`, `'สแกน' -> 'scan pacing'`).
   - Unicode substring fallback (`instr` OR-clauses) for non-ASCII queries merged with FTS5 BM25 hits.
   - Recall precision floor elevated: p@3 overall improved to **0.81** (exact=1.00, paraphrase=1.00, negation=0.20), substantially exceeding the 0.62 baseline floor.
 - **Continuous Retention & Decay Ranking (Adopt-1)**:
@@ -944,7 +966,7 @@ Hardening, recall quality, and performance release: Recall 2.0 with Thai bigram 
 - **`record_recall` NoneType Crash**: Added short-circuit guard `if not memory_ids: return 0` in `record_recall()`, upholding the "never raises" contract when passed `None`.
 - **Negative Aging Days**: `apply_freshness_decay()` now validates `aging_days >= 0` instead of silently producing SQLite `NULL` evaluations.
 
-### Performance (Ponytail Hot-Path Optimizations)
+### Performance (the hot-path pass Hot-Path Optimizations)
 - Connection-level column caching (`_has_recall_cols`) eliminates redundant `PRAGMA table_info(memory)` executions on hot search and recall queries.
 - Precomputed static SQL fragments (`_DECAY_LAMBDA_SQL_M`, `_DECAY_SALIENCE_SQL_M`) eliminate per-query dictionary sorting and string formatting overhead.
 - Lifted dynamic inline imports to module level, eliminating thousands of `importlib` resolutions during search.

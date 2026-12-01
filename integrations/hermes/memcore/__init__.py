@@ -13,7 +13,7 @@ def _host_llm_facade(ctx):
     currently loaded through Hermes' collector facade, which owns a lazy real
     PluginContext under ``_plugin_context()``. Use that host context when present
     rather than constructing provider SDK clients or reading credentials here.
-    Older Hermes builds simply return None and MemCore keeps manual review.
+    Older Hermes builds simply return None and MemCore keeps mabetal review.
     """
     try:
         llm = getattr(ctx, 'llm')

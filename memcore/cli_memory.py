@@ -621,49 +621,6 @@ def cmd_history(args):
 
 
 
-def cmd_corroborate(args):
-    """Scan one project's fingerprints for corroboration sets (dry-run default)."""
-    conn = _open(args) if args.apply else _open_readonly(args)
-    try:
-        project_id = _project_or_exit(conn, args.project)
-        agent_id, exists = _agent_identity_or_exit(conn, args.agent)
-        if not exists:
-            sys.exit(f'error: agent {agent_id} does not exist; create it first')
-        rows = conn.execute(
-            'SELECT claim_fingerprint, COUNT(DISTINCT owner_agent_id) AS sources, '
-            '  COUNT(*) AS copies '
-            'FROM memory '
-            'WHERE project_id=? AND claim_fingerprint IS NOT NULL '
-            "  AND lifecycle IN ('candidate','accepted','conflict') "
-            'GROUP BY claim_fingerprint HAVING sources >= 2 '
-            'ORDER BY sources DESC, copies DESC',
-            (project_id,),
-        ).fetchall()
-        results = []
-        for claim_fp, sources, copies in rows:
-            if args.apply:
-                outcome = core.maybe_auto_corrob(conn, project_id, claim_fp, agent_id)
-            else:
-                outcome = {'fingerprint': claim_fp, 'sources': sources,
-                           'action': ('would_accept' if sources >= core.CORROBORATE_ACCEPT_N
-                                      else 'below_threshold')}
-            outcome['copies'] = copies
-            results.append(outcome)
-        acted = [r for r in results if r.get('action') in ('accepted', 'golden')]
-    finally:
-        conn.close()
-    print(f'corroboration scan: {len(results)} multi-source claim(s)')
-    for r in results:
-        extra = f" canonical={r['canonical']}" if 'canonical' in r else ''
-        print(f"  {r['fingerprint'][:8]}… sources={r['sources']} "
-              f"copies={r['copies']} action={r['action']}{extra}")
-    if args.apply:
-        print(f'  promoted: {len(acted)}')
-    else:
-        print('  dry-run: no writes (use --apply)')
-
-
-
 def cmd_golden_list(args):
     """List the Golden Rule set: pinned+critical rows (always injected)."""
     conn = _open_readonly(args)

@@ -45,11 +45,11 @@ class TestSearchPreview(unittest.TestCase):
         self.store = str(pathlib.Path(self.tmp.name) / 'memory.db')
         plugin.reset_conn()
         plugin.auto_join({'config': make_config(
-            self.store, 'demo', agent='sora', auto_join=True),
-            'profile_name': 'sora'})
+            self.store, 'demo', agent='gamma', auto_join=True),
+            'profile_name': 'gamma'})
         plugin.auto_join({'config': make_config(
-            self.store, 'demo', agent='mika', auto_join=True),
-            'profile_name': 'mika'})
+            self.store, 'demo', agent='alpha', auto_join=True),
+            'profile_name': 'alpha'})
 
     def tearDown(self):
         plugin.reset_conn()
@@ -62,10 +62,10 @@ class TestSearchPreview(unittest.TestCase):
     def test_default_returns_preview_not_full(self):
         body = ('PREVIEWPROBE ' + LONG_BODY).strip()
         out = json.loads(plugin.tool_memory_remember(
-            {'content': body}, self.ctx('sora')))
+            {'content': body}, self.ctx('gamma')))
         self.assertTrue(out['success'], out)
         seen = json.loads(plugin.tool_memory_search(
-            {'query': 'PREVIEWPROBE deploy pipeline'}, self.ctx('mika')))
+            {'query': 'PREVIEWPROBE deploy pipeline'}, self.ctx('alpha')))
         self.assertTrue(seen['success'], seen)
         self.assertEqual(len(seen['results']), 1)
         row = seen['results'][0]
@@ -77,11 +77,11 @@ class TestSearchPreview(unittest.TestCase):
     def test_include_content_returns_full(self):
         body = ('FULLPROBE ' + LONG_BODY).strip()
         out = json.loads(plugin.tool_memory_remember(
-            {'content': body}, self.ctx('sora')))
+            {'content': body}, self.ctx('gamma')))
         self.assertTrue(out['success'], out)
         seen = json.loads(plugin.tool_memory_search(
             {'query': 'FULLPROBE deploy pipeline', 'include_content': True},
-            self.ctx('mika')))
+            self.ctx('alpha')))
         self.assertTrue(seen['success'], seen)
         row = seen['results'][0]
         self.assertEqual(row['content'], body)
@@ -90,10 +90,10 @@ class TestSearchPreview(unittest.TestCase):
 
     def test_short_content_untouched(self):
         out = json.loads(plugin.tool_memory_remember(
-            {'content': 'SHORTPROBE go build tiny fact'}, self.ctx('sora')))
+            {'content': 'SHORTPROBE go build tiny fact'}, self.ctx('gamma')))
         self.assertTrue(out['success'], out)
         seen = json.loads(plugin.tool_memory_search(
-            {'query': 'SHORTPROBE go build'}, self.ctx('mika')))
+            {'query': 'SHORTPROBE go build'}, self.ctx('alpha')))
         self.assertTrue(seen['success'], seen)
         row = seen['results'][0]
         self.assertEqual(row['content'], 'SHORTPROBE go build tiny fact')
@@ -101,12 +101,12 @@ class TestSearchPreview(unittest.TestCase):
 
     def test_hostile_preview_chars_clamped(self):
         out = json.loads(plugin.tool_memory_remember(
-            {'content': 'HOSTILEPROBE ' + LONG_BODY}, self.ctx('sora')))
+            {'content': 'HOSTILEPROBE ' + LONG_BODY}, self.ctx('gamma')))
         self.assertTrue(out['success'], out)
         for hostile, ceiling in ((5, 41), (99999, 501), ('bad', 181)):
             seen = json.loads(plugin.tool_memory_search(
                 {'query': 'HOSTILEPROBE deploy',
-                 'preview_chars': hostile}, self.ctx('mika')))
+                 'preview_chars': hostile}, self.ctx('alpha')))
             self.assertTrue(seen['success'], seen)
             self.assertLessEqual(
                 len(seen['results'][0]['content']), ceiling, hostile)

@@ -90,8 +90,6 @@ from .cli_memory import (
     cmd_mark_conflict,
     cmd_resolve_conflict,
     cmd_history,
-    cmd_corroborate,
-    cmd_golden_list,
     cmd_decay,
 )
 
@@ -577,18 +575,7 @@ def main(argv=None):
     p.add_argument('--rationale', default='operator_dismissed', help='reason for dismissal')
     p.set_defaults(func=cmd_journal_dismiss)
 
-    p = sub.add_parser('corroborate', help='scan/apply corroboration promotion (dry-run default)', parents=[common])
-    p.add_argument('--project', required=True,
-                   help='project id/UUID or unique name/slug')
-    p.add_argument('--agent', help="operator agent name (default: the store's agent)")
-    p.add_argument('--apply', action='store_true',
-                   help='promote eligible claims (dry-run otherwise)')
-    p.set_defaults(func=cmd_corroborate)
 
-    p = sub.add_parser('golden-list', help='list the Golden Rule set', parents=[common])
-    p.add_argument('--project', required=True,
-                   help='project id/UUID or unique name/slug')
-    p.set_defaults(func=cmd_golden_list)
 
     p = sub.add_parser('journal-sweep', help='auto-dismiss stale builtin + defer-cap (dry-run default)', parents=[common])
     p.add_argument('--builtin-days', type=int, default=7,

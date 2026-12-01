@@ -115,7 +115,6 @@ class MemCore:
             idempotency_key=f"remember:{self.project}:{self.agent}:{fp}",
             topics=topics,
         )
-        core.maybe_auto_corrob(self.conn, self.project, fp, self.agent)
         self.conn.commit()
         return mid
 

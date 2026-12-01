@@ -207,7 +207,7 @@ class TestDecayAblation(DecayRankingBase):
 class FreshnessLabelProjectionTests(unittest.TestCase):
     """The freshness label shown in a recall line must not lie.
 
-    ``apply_freshness_decay`` is a manual sweep (no cron by owner decision), so
+    ``apply_freshness_decay`` is a mabetal sweep (no cron by owner decision), so
     every stored label can sit at 'current' while the row is weeks old and the
     recall line would claim 'current' for something decay would have aged. The
     label is therefore projected at read time, inside the same SQL pass — never

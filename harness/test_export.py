@@ -26,7 +26,7 @@ class ExportBase(unittest.TestCase):
         self.conn = store.open_store(self.db)
         self.conn.execute(
             "INSERT INTO project (id, name) VALUES ('proj-e', 'shared-platform')")
-        for name in ('mika', 'nua'):
+        for name in ('alpha', 'beta'):
             self.conn.execute(
                 'INSERT INTO agent (id, name, profile_key) VALUES (?, ?, ?)',
                 (f'agent-{name}', name, name))
@@ -53,60 +53,60 @@ class ExportScopeTests(ExportBase):
     def setUp(self):
         super().setUp()
         core.create_memory(
-            self.conn, 'proj-e', 'agent-mika',
+            self.conn, 'proj-e', 'agent-alpha',
             'shared gateway port is 20128 for every call',
             scope='project', lifecycle='accepted')
         core.create_memory(
-            self.conn, 'proj-e', 'agent-mika',
-            'private note about what mika was told in confidence',
+            self.conn, 'proj-e', 'agent-alpha',
+            'private note about what alpha was told in confidence',
             scope='private', lifecycle='accepted')
 
     def test_private_is_excluded_by_default(self):
         rows = export_mod.rank_for_export(
-            self.conn, 'proj-e', 'agent-mika', 40, include_private=False)
+            self.conn, 'proj-e', 'agent-alpha', 40, include_private=False)
         self.assertFalse(
             any(r[1] == 'private' for r in rows),
             'private memories must not reach a shared export by default')
 
     def test_private_reaches_only_with_the_explicit_flag(self):
         rows = export_mod.rank_for_export(
-            self.conn, 'proj-e', 'agent-mika', 40, include_private=True)
+            self.conn, 'proj-e', 'agent-alpha', 40, include_private=True)
         self.assertTrue(any(r[1] == 'private' for r in rows))
 
     def test_other_agents_private_stays_hidden_even_with_the_flag(self):
         core.create_memory(
-            self.conn, 'proj-e', 'agent-nua',
-            'nua private research note that must never leak',
+            self.conn, 'proj-e', 'agent-beta',
+            'beta private research note that must never leak',
             scope='private', lifecycle='accepted')
         rows = export_mod.rank_for_export(
-            self.conn, 'proj-e', 'agent-mika', 40, include_private=True)
+            self.conn, 'proj-e', 'agent-alpha', 40, include_private=True)
         self.assertFalse(
-            any('nua private research note' in r[5] for r in rows),
+            any('beta private research note' in r[5] for r in rows),
             'another agent\'s private memory must stay private')
 
     def test_tombstoned_claims_never_export(self):
         mem_id, _ = core.create_memory(
-            self.conn, 'proj-e', 'agent-mika',
+            self.conn, 'proj-e', 'agent-alpha',
             'gateway port is 9999 because of a typo',
             scope='project', lifecycle='accepted')
-        core.reject(self.conn, mem_id, 'agent-mika', 'disproven')
+        core.reject(self.conn, mem_id, 'agent-alpha', 'disproven')
         rows = export_mod.rank_for_export(
-            self.conn, 'proj-e', 'agent-mika', 40)
+            self.conn, 'proj-e', 'agent-alpha', 40)
         self.assertFalse(any('9999' in r[5] for r in rows))
 
 
 class ExportContentTests(ExportBase):
     def setUp(self):
         super().setUp()
-        for agent in ('mika', 'nua'):
+        for agent in ('alpha', 'beta'):
             core.create_memory(
                 self.conn, 'proj-e', f'agent-{agent}',
-                'fleet uses five agents with mika orchestrating',
+                'fleet uses five agents with alpha orchestrating',
                 scope='project', lifecycle='accepted')
 
     def test_corroborating_copies_collapse(self):
         rows = export_mod.rank_for_export(
-            self.conn, 'proj-e', 'agent-mika', 40)
+            self.conn, 'proj-e', 'agent-alpha', 40)
         self.assertEqual(len(rows), 1,
                          'four agents writing one claim must export as one line')
 
@@ -116,24 +116,24 @@ class ExportContentTests(ExportBase):
             # "distinct fact number N" would share a subject with its siblings and
             # the contradiction gate (correctly) hold it as a numeric clash.
             core.create_memory(
-                self.conn, 'proj-e', 'agent-mika',
+                self.conn, 'proj-e', 'agent-alpha',
                 f'subject{i} records alpha signal {i} units on port 20128',
                 scope='project', lifecycle='accepted')
-        rows = export_mod.rank_for_export(self.conn, 'proj-e', 'agent-mika', 3)
+        rows = export_mod.rank_for_export(self.conn, 'proj-e', 'agent-alpha', 3)
         self.assertEqual(len(rows), 3)
 
     def test_trust_labels_are_rendered(self):
         rows = export_mod.rank_for_export(
-            self.conn, 'proj-e', 'agent-mika', 40)
+            self.conn, 'proj-e', 'agent-alpha', 40)
         text = export_mod.render(rows, 'Shared project memory', 'shared-platform')
         self.assertIn('[project | accepted |', text)
 
     def test_conflict_rows_are_labelled_disputed(self):
         core.create_memory(
-            self.conn, 'proj-e', 'agent-nua',
+            self.conn, 'proj-e', 'agent-beta',
             'gateway port is 8080 for every call',
             scope='project', lifecycle='candidate')
-        rows = export_mod.rank_for_export(self.conn, 'proj-e', 'agent-mika', 40)
+        rows = export_mod.rank_for_export(self.conn, 'proj-e', 'agent-alpha', 40)
         text = export_mod.render(rows, 't', 'shared-platform')
         self.assertIn('`conflict` rows are disputed', text)
         self.assertIn('candidate', text)
@@ -145,16 +145,16 @@ class ExportStabilityTests(ExportBase):
     def setUp(self):
         super().setUp()
         core.create_memory(
-            self.conn, 'proj-e', 'agent-mika',
+            self.conn, 'proj-e', 'agent-alpha',
             'hermes profile switch uses the sticky cli command',
             scope='project', lifecycle='accepted')
 
     def test_render_is_deterministic(self):
         first = export_mod.export(
-            self.conn, 'proj-e', 'agent-mika',
+            self.conn, 'proj-e', 'agent-alpha',
             os.path.join(self.tmpdir, 'MEMORY.md'))
         second = export_mod.export(
-            self.conn, 'proj-e', 'agent-mika',
+            self.conn, 'proj-e', 'agent-alpha',
             os.path.join(self.tmpdir, 'MEMORY.md'))
         self.assertTrue(first['wrote'])
         self.assertFalse(
@@ -163,7 +163,7 @@ class ExportStabilityTests(ExportBase):
 
     def test_marker_carries_a_content_digest_not_a_timestamp(self):
         path = os.path.join(self.tmpdir, 'MEMORY.md')
-        export_mod.export(self.conn, 'proj-e', 'agent-mika', path)
+        export_mod.export(self.conn, 'proj-e', 'agent-alpha', path)
         with open(path, encoding='utf-8') as fh:
             text = fh.read()
         self.assertIn('generated by MemCore (content ', text)
@@ -181,20 +181,20 @@ class ExportCliTests(unittest.TestCase):
                 "INSERT INTO project (id, name) VALUES ('proj-c', 'shared-platform')")
             setup.execute(
                 "INSERT INTO agent (id, name, profile_key) "
-                "VALUES ('agent-mika', 'mika', 'mika')")
+                "VALUES ('agent-alpha', 'alpha', 'alpha')")
             setup.execute(
                 "INSERT INTO project_membership (project_id, agent_id, role) "
-                "VALUES ('proj-c', 'agent-mika', 'owner')")
+                "VALUES ('proj-c', 'agent-alpha', 'owner')")
             setup.commit()
             core.create_memory(
-                setup, 'proj-c', 'agent-mika',
+                setup, 'proj-c', 'agent-alpha',
                 'cli export writes a plain markdown file',
                 scope='project', lifecycle='accepted')
             setup.close()
             out = os.path.join(tmp, 'MEMORY.md')
             r = subprocess.run(
                 [sys.executable, '-m', 'memcore', '--db', db, 'export',
-                 '--project', 'shared-platform', '--agent', 'mika',
+                 '--project', 'shared-platform', '--agent', 'alpha',
                  '--out', out],
                 cwd=REPO_ROOT, capture_output=True, text=True, timeout=120)
             self.assertEqual(r.returncode, 0, r.stderr)
@@ -227,7 +227,7 @@ class ExportHostTargetTests(ExportBase):
     def setUp(self):
         super().setUp()
         core.create_memory(
-            self.conn, 'proj-e', 'agent-mika',
+            self.conn, 'proj-e', 'agent-alpha',
             'shared gateway port is 20128 for every call',
             scope='project', lifecycle='accepted')
 
@@ -278,7 +278,7 @@ class ExportHostTargetTests(ExportBase):
     def test_all_targets_receive_byte_identical_content(self):
         out_dir = os.path.join(self.tmpdir, 'repo')
         results = export_mod.export(
-            self.conn, 'proj-e', 'agent-mika', host='all', out_dir=out_dir)
+            self.conn, 'proj-e', 'agent-alpha', host='all', out_dir=out_dir)
         self.assertEqual(len(results), len(export_mod.HOST_ALL_TARGETS))
         bodies = {}
         for name in export_mod.HOST_ALL_TARGETS:
@@ -306,7 +306,7 @@ class ExportHostTargetTests(ExportBase):
     def test_explicit_out_wins_over_host(self):
         target = os.path.join(self.tmpdir, 'custom.md')
         export_mod.export(
-            self.conn, 'proj-e', 'agent-mika', out_path=target, host='codex')
+            self.conn, 'proj-e', 'agent-alpha', out_path=target, host='codex')
         self.assertTrue(os.path.isfile(target))
         self.assertFalse(os.path.exists(
             os.path.join(self.tmpdir, 'AGENTS.md')))
@@ -323,7 +323,7 @@ class ExportSafetyTests(ExportBase):
         with open(target, 'w', encoding='utf-8') as fh:
             fh.write('Run npm test before every commit. NEVER commit to main.')
         result = export_mod.export(
-            self.conn, 'proj-e', 'agent-mika', out_path=target)
+            self.conn, 'proj-e', 'agent-alpha', out_path=target)
         self.assertFalse(result['wrote'])
         self.assertIn('refused', result)
         with open(target, encoding='utf-8') as fh:
@@ -334,16 +334,16 @@ class ExportSafetyTests(ExportBase):
         with open(target, 'w', encoding='utf-8') as fh:
             fh.write('hand written')
         result = export_mod.export(
-            self.conn, 'proj-e', 'agent-mika', out_path=target, force=True)
+            self.conn, 'proj-e', 'agent-alpha', out_path=target, force=True)
         self.assertTrue(result['wrote'])
         with open(target, encoding='utf-8') as fh:
             self.assertNotIn('hand written', fh.read())
 
     def test_rewrites_its_own_generated_file_without_force(self):
         target = os.path.join(self.tmpdir, 'MEMORY.md')
-        export_mod.export(self.conn, 'proj-e', 'agent-mika', out_path=target)
+        export_mod.export(self.conn, 'proj-e', 'agent-alpha', out_path=target)
         result = export_mod.export(
-            self.conn, 'proj-e', 'agent-mika', out_path=target)
+            self.conn, 'proj-e', 'agent-alpha', out_path=target)
         self.assertFalse(result['wrote'], 'idempotent re-run writes nothing')
 
     def test_directory_target_is_rejected(self):
@@ -351,13 +351,13 @@ class ExportSafetyTests(ExportBase):
         os.makedirs(target)
         with self.assertRaises(ValueError):
             export_mod.export(
-                self.conn, 'proj-e', 'agent-mika', out_path=target)
+                self.conn, 'proj-e', 'agent-alpha', out_path=target)
 
     def test_out_dir_applies_to_explicit_out(self):
         """--out-dir must not silently ignore itself when --out is given."""
         out_dir = os.path.join(self.tmpdir, 'elsewhere')
         target = os.path.join(self.tmpdir, 'OUT2.md')
-        export_mod.export(self.conn, 'proj-e', 'agent-mika',
+        export_mod.export(self.conn, 'proj-e', 'agent-alpha',
                           out_path=target, out_dir=out_dir)
         # --out is a path, so it wins; what must NOT happen is a second copy
         # appearing in cwd, and the call must not silently write elsewhere.
@@ -365,7 +365,7 @@ class ExportSafetyTests(ExportBase):
 
     def test_non_member_agent_sees_nothing(self):
         core.create_memory(
-            self.conn, 'proj-e', 'agent-mika',
+            self.conn, 'proj-e', 'agent-alpha',
             'the shared gateway port is 20128 for every call',
             scope='project', lifecycle='accepted')
         rows = export_mod.rank_for_export(
@@ -381,13 +381,13 @@ class ExportSafetyTests(ExportBase):
         two rank differently the file is worse than useless."""
         for word in ('alpha', 'bravo', 'charlie', 'delta'):
             core.create_memory(
-                self.conn, 'proj-e', 'agent-mika',
+                self.conn, 'proj-e', 'agent-alpha',
                 f'gateway {word} listens upstream for every call',
                 scope='project', lifecycle='accepted')
         exported = export_mod.rank_for_export(
-            self.conn, 'proj-e', 'agent-mika', 4)
+            self.conn, 'proj-e', 'agent-alpha', 4)
         recalled = core.search(
-            self.conn, 'proj-e', 'agent-mika', 'gateway listens upstream',
+            self.conn, 'proj-e', 'agent-alpha', 'gateway listens upstream',
             limit=4)
         self.assertTrue(exported)
         self.assertEqual(
@@ -399,12 +399,12 @@ class ExportSafetyTests(ExportBase):
         # Hostile limit
         for bad in (0, -1, 'bad', float('inf'), None):
             with self.assertRaises(MemCoreError):
-                export_mod.rank_for_export(self.conn, 'proj-e', 'agent-mika', bad)
+                export_mod.rank_for_export(self.conn, 'proj-e', 'agent-alpha', bad)
 
         # Directory export target raises typed MemCoreError
         with self.assertRaises(MemCoreError):
             export_mod.export(
-                self.conn, 'proj-e', 'agent-mika', out_path=self.tmpdir, write=True
+                self.conn, 'proj-e', 'agent-alpha', out_path=self.tmpdir, write=True
             )
 
 if __name__ == '__main__':

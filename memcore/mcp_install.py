@@ -102,7 +102,7 @@ def _read_json(path: Path) -> dict:
     try:
         data = json.loads(text)
     except ValueError as exc:
-        raise ConfigError(f"{path} is not plain JSON ({exc}); edit it manually") from exc
+        raise ConfigError(f"{path} is not plain JSON ({exc}); edit it mabetally") from exc
     if not isinstance(data, dict):
         raise ConfigError(f"{path} top level is not a JSON object")
     return data
@@ -384,7 +384,7 @@ def _select(args: argparse.Namespace) -> list[Client]:
 
 def _report(results: list[tuple[Client, str, str]], out) -> int:
     if not results:
-        out("No supported agent clients detected. Use --client <name> or --print for a manual snippet.")
+        out("No supported agent clients detected. Use --client <name> or --print for a mabetal snippet.")
         return 1
     width = max(len(c.label) for c, _, _ in results)
     failures = 0

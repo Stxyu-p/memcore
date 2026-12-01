@@ -411,19 +411,11 @@ def _print_doctor_bindings(report, skip_binding):
 
 
 def _print_doctor_health(report):
-    """FTS / corroboration / provenance / backup / journal / deploy sections."""
     print(f"fts index: in_sync={report['fts_index']['in_sync']}")
     print(f"decision fts index: in_sync={report['decision_fts_index']['in_sync']}")
     tw_fts = report.get('tripwire_fts_index') or {}
     if tw_fts.get('available'):
         print(f"tripwire fts index: in_sync={tw_fts['in_sync']}")
-    corrob = report['corroboration']
-    print(
-        f"corroboration: {corrob['fingerprints']} fingerprint(s) "
-        f"(at_1={corrob['at_1']} at_2={corrob['at_2']} "
-        f"at_accept>={corrob['accept_n']}={corrob['at_accept']} "
-        f"at_golden>={corrob['golden_n']}={corrob['at_golden']})"
-    )
     prov = report['provenance']
     print(
         f"provenance: {prov['checked']} checked "
@@ -434,9 +426,6 @@ def _print_doctor_health(report):
         print(f"  INVALID seals: {', '.join(prov['invalid_ids'])}")
         print("  hint: attribution fields were altered after write. "
               "Investigate before trusting these events.")
-    if not corrob['reachable']:
-        print('  hint: no claim has enough independent sources to promote. '
-              "use 'memcore corroborate --project <p> --agent <a>' to inspect.")
     backup_report = report['backups']
     count = backup_report['snapshot_count']
     age = backup_report['newest_age_days']

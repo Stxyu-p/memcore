@@ -5,7 +5,7 @@ from . import core
 
 
 
-EVENT_TYPES = {'turn', 'memory_write', 'delegation', 'session_end', 'manual'}
+EVENT_TYPES = {'turn', 'memory_write', 'delegation', 'session_end', 'mabetal'}
 
 MAX_FIELD_CHARS = 65536
 

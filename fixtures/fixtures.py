@@ -21,8 +21,8 @@ _pkg_schema = pathlib.Path(__file__).resolve().parent.parent / 'memcore' / 'sche
 SCHEMA_PATH = _pkg_schema if _pkg_schema.is_file() else pathlib.Path(__file__).resolve().parent.parent / 'schema' / 'schema.sql'
 
 # ── Canonical IDs ──────────────────────────────────────────────────────
-AGENT_gamma   = 'agent-sora'
-AGENT_alpha   = 'agent-mika'
+AGENT_gamma   = 'agent-gamma'
+AGENT_alpha   = 'agent-alpha'
 
 PROJECT_SM   = 'proj-memcore'
 PROJECT_NC   = 'proj-novelclaw'
@@ -34,7 +34,7 @@ AGENT_SMITH  = 'agent-smith'
 MEM_SM_FRONTEND  = 'mem-sm-frontend-framework'
 MEM_SM_API       = 'mem-sm-api-contract'
 MEM_SM_DEPLOY    = 'mem-sm-deploy-strategy'
-MEM_SM_NOTES     = 'mem-sm-sora-private-notes'
+MEM_SM_NOTES     = 'mem-sm-gamma-private-notes'
 
 # Memories in novelclaw project
 MEM_NC_ARCH      = 'mem-nc-architecture-choice'
@@ -42,7 +42,7 @@ MEM_NC_AUDIO     = 'mem-nc-audio-stale-fact'
 MEM_NC_CONFLICT1 = 'mem-nc-conflict-1'
 MEM_NC_CONFLICT2 = 'mem-nc-conflict-2'
 MEM_NC_REJECTED  = 'mem-nc-rejected-claim'
-MEM_NC_alpha_PRIV = 'mem-nc-mika-private'
+MEM_NC_alpha_PRIV = 'mem-nc-alpha-private'
 
 # Versions
 VER_SM_FRONTEND_V1 = 'ver-sm-fe-v1'
@@ -54,7 +54,7 @@ VER_NC_AUDIO_V1    = 'ver-nc-audio-v1'
 VER_NC_CONFLICT1_V1 = 'ver-nc-cf1-v1'
 VER_NC_CONFLICT2_V1 = 'ver-nc-cf2-v1'
 VER_NC_REJECTED_V1  = 'ver-nc-rej-v1'
-VER_NC_alpha_V1      = 'ver-nc-mika-v1'
+VER_NC_alpha_V1      = 'ver-nc-alpha-v1'
 
 # Evidence
 EVID_SM_BACKEND   = 'evid-sm-backend'
@@ -127,8 +127,8 @@ def _seed_agents(conn):
     conn.executemany(
         'INSERT INTO agent (id, name, profile_key, created_at) VALUES (?, ?, ?, ?)',
         [
-            (AGENT_gamma,  'gamma',  'sora',  _ago(30)),
-            (AGENT_alpha,  'alpha',  'mika',  _ago(30)),
+            (AGENT_gamma,  'gamma',  'gamma',  _ago(30)),
+            (AGENT_alpha,  'alpha',  'alpha',  _ago(30)),
             (AGENT_SMITH, 'Agent Smith', 'smith-third-party', _ago(5)),
         ]
     )

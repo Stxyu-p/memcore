@@ -67,22 +67,26 @@ class TestThaiRecallQuality(AutonomyBase):
         self.assertIn(cand, ids)
         self.assertLess(ids.index(acc), ids.index(cand))
 
-    def test_golden_pins_surface_first(self):
-        golden, _ = core.create_memory(
+    def test_pinned_row_surfaces_first(self):
+        """Pinned rows lead the ranked list (the Golden Rule tier is gone, the
+        column and its ordering guarantee stay)."""
+        pinned, _ = core.create_memory(
             self.conn, self.project, self.agents[0],
-            'Fleet roster: alpha / beta / gamma / delta / epsilon',
+            'Team roster: alpha / beta / gamma',
             scope='project', lifecycle='accepted')
-        core.set_golden(self.conn, golden, self.agents[0], True)
+        with store.write_tx(self.conn):
+            self.conn.execute(
+                "UPDATE memory SET pinned=1, critical=1 WHERE id=?", (pinned,))
         plain, _ = core.create_memory(
             self.conn, self.project, self.agents[1],
-            'Fleet roster สำรองสำหรับงานทั่วไป',
+            'Team roster สำรองสำหรับงานทั่วไป',
             scope='project', lifecycle='accepted')
         rows = core.search(
-            self.conn, self.project, self.agents[0], 'Fleet roster')
+            self.conn, self.project, self.agents[0], 'Team roster')
         ids = [r[0] for r in rows]
-        self.assertIn(golden, ids)
+        self.assertIn(pinned, ids)
         self.assertIn(plain, ids)
-        self.assertLess(ids.index(golden), ids.index(plain))
+        self.assertLess(ids.index(pinned), ids.index(plain))
 
     def test_thai_queries_return_hits(self):
         for query, content in self.QUERIES:

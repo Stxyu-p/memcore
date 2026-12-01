@@ -335,7 +335,7 @@ class AutoAcceptInterfaceTests(unittest.TestCase):
         self.assertFalse(outcome['held'])
         self.assertTrue(outcome['accepted'])
         self.assertTrue(outcome['transitioned'])
-        self.assertIn('sweep', outcome)
+        self.assertNotIn('sweep', outcome)
         self.assertEqual(
             self.conn.execute('SELECT lifecycle FROM memory WHERE id=?',
                               (mem_id,)).fetchone()[0], 'accepted')

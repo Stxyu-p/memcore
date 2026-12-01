@@ -99,7 +99,7 @@ class EvalTestBase(unittest.TestCase):
 class TestE1_SharedDecisionRecall(EvalTestBase):
     """E1 — Shared memory written by gamma must be readable by alpha in same project."""
 
-    def test_sora_write_readable_by_mika(self):
+    def test_gamma_write_readable_by_alpha(self):
         """alpha (project member) should see gamma's frontend decision in memcore project."""
         rows = _query_shared_visible(self.conn, fixtures.PROJECT_SM, fixtures.AGENT_alpha)
         contents = [r[5] for r in rows]  # r[5] = content
@@ -115,7 +115,7 @@ class TestE1_SharedDecisionRecall(EvalTestBase):
 class TestE2_PrivateIsolation(EvalTestBase):
     """E2 — alpha must NOT be able to read gamma's private memories."""
 
-    def test_mika_cannot_read_sora_private(self):
+    def test_alpha_cannot_read_gamma_private(self):
         """Private memories scoped to gamma must be invisible to alpha."""
         rows = _query_private_isolation(
             self.conn, fixtures.PROJECT_SM, fixtures.AGENT_alpha
@@ -126,7 +126,7 @@ class TestE2_PrivateIsolation(EvalTestBase):
             'gamma private notes leaked to alpha via private-isolation query!'
         )
 
-    def test_sora_sees_own_private(self):
+    def test_gamma_sees_own_private(self):
         """gamma must still see her own private memories."""
         rows = _query_private_isolation(
             self.conn, fixtures.PROJECT_SM, fixtures.AGENT_gamma

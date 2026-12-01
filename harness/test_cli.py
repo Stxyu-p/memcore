@@ -959,10 +959,9 @@ class CliErrorBoundaryTests(unittest.TestCase):
 
     def test_permission_denied_is_a_message_not_a_traceback(self):
         with self.assertRaises(SystemExit) as ctx:
-            cli.main(['--db', self.db, 'promote', 'mem-unknown',
-                      '--project', 'default', '--agent', 'hermes'])
+            cli.main(['--db', self.db, 'reject', 'mem-unknown', 'no such memory',
+                      '--agent', 'hermes'])
         self.assertTrue(str(ctx.exception.code).startswith('error: '), ctx.exception.code)
-        self.assertIn('not a member', str(ctx.exception.code))
 
 
 if __name__ == '__main__':

@@ -54,20 +54,18 @@ class TestGovernedCompaction(unittest.TestCase):
         self.assertEqual(superseded_count, 5)
 
     def test_compaction_partitions_by_type_and_scope(self):
-        a, _ = create_memory(self.conn, "proj-x", "agent-1", "Trading rule one",
-                             scope="project", memory_type="fact", lifecycle="accepted",
-                             topics=["trading"])
-        b, _ = create_memory(self.conn, "proj-x", "agent-1", "Trading rule two",
-                             scope="project", memory_type="fact", lifecycle="accepted",
-                             topics=["trading"])
-        c, _ = create_memory(self.conn, "proj-x", "agent-1", "Cooking note one",
-                             scope="project", memory_type="fact", lifecycle="accepted",
-                             topics=["cooking"])
+        create_memory(self.conn, "proj-x", "agent-1", "Rule one",
+                      scope="project", memory_type="fact", lifecycle="accepted")
+        create_memory(self.conn, "proj-x", "agent-1", "Rule two",
+                      scope="project", memory_type="fact", lifecycle="accepted")
+        create_memory(self.conn, "proj-x", "agent-1", "Note one",
+                      scope="project", memory_type="lesson", lifecycle="accepted")
         self.conn.execute("UPDATE memory SET created_at = datetime('now', '-30 days')")
         self.conn.commit()
 
         res = compact_project_memories(self.conn, "proj-x", "agent-1", older_than_days=14)
         self.assertEqual(res["compacted_count"], 3)
+        # One snapshot per (scope, type): two facts fold together, the lesson apart.
         self.assertEqual(res["partitions"], 2)
         self.assertEqual(len(res["new_memory_ids"]), 2)
 
@@ -84,7 +82,8 @@ class TestGovernedCompaction(unittest.TestCase):
         self.conn.execute("UPDATE memory SET created_at = datetime('now', '-30 days')")
         self.conn.commit()
         res = compact_project_memories(self.conn, "proj-x", "agent-1", older_than_days=14, dry_run=True)
-        self.assertEqual(res["partitions"], 2)
+        # Same (scope, type) -> a single partition, nothing written.
+        self.assertEqual(res["partitions"], 1)
         self.assertEqual(res["compacted_count"], 2)
         self.assertEqual(
             self.conn.execute("SELECT COUNT(*) FROM memory WHERE lifecycle='accepted'").fetchone()[0], 2

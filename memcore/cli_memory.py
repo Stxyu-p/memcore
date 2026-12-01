@@ -38,15 +38,8 @@ def cmd_remember(args):
             source_commit=args.source_commit,
             source_hash=args.source_hash,
             when_to_use=getattr(args, 'when_to_use', None),
-            topics=getattr(args, 'topics', None),
         )
         print(f'remembered: {mem_id} (version {ver_id})')
-        if not getattr(args, 'topics', None):
-            hints = core.suggest_topics(conn, project_id, agent_id, args.content)
-            if hints:
-                top = hints[0]
-                print(f"topic suggestion: {top['topic_id']} "
-                      f"({top['coverage']:.0%} token overlap) — pass --topic to attach")
     except core.MemCoreError as e:
         sys.exit(f'error: {e}')
     finally:
@@ -71,8 +64,7 @@ def cmd_search(args):
                 mode=getattr(args, 'mode', 'standard'),
                 as_of=getattr(args, 'as_of', None),
                 changed_since=getattr(args, 'changed_since', None),
-                topics=getattr(args, 'topics', None),
-            )
+                )
         except core.MemCoreError as e:
             sys.exit(f'error: {e}')
     finally:
@@ -100,7 +92,6 @@ def cmd_list(args):
             scope=args.scope, lifecycle=args.lifecycle, memory_type=args.type,
             verification=args.verification, freshness=args.freshness,
             limit=args.limit, offset=args.offset,
-            topics=getattr(args, 'topics', None),
         )
     finally:
         conn.close()

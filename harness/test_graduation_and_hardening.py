@@ -84,7 +84,7 @@ class GraduationAndHardeningTests(unittest.TestCase):
         draft = graduation.draft_graduation_candidate(self.conn, mid1, project_id=self.pid)
         self.assertEqual(draft["schema"], "skill-proof.candidate.v1")
         self.assertEqual(draft["source_tool"], "memcore")
-        self.assertEqual(draft["category"], "sqlite")
+        self.assertEqual(draft["category"], "lesson")
         self.assertEqual(draft["verification_cmd"], "PRAGMA integrity_check")
         self.assertTrue(any("Never bump MIGRATIONS" in p for p in draft["pitfalls"]))
         self.assertIn(mid1, draft["evidence_refs"])
@@ -172,7 +172,7 @@ class GraduationAndHardeningTests(unittest.TestCase):
         self.assertIsNotNone(vu1)
         self.assertIsNotNone(vu2)
 
-    def test_export_seal_vault_scope_compaction_and_topic_rowcount(self):
+    def test_export_seal_vault_scope_and_compaction(self):
         # 1. Missing seal must fail import
         bad_snap = self.root / "unsealed.jsonl"
         bad_snap.write_text(json.dumps({"type": "header", "version": 1}) + "\n", encoding="utf-8")
@@ -205,12 +205,6 @@ class GraduationAndHardeningTests(unittest.TestCase):
         self.assertEqual(comp["compacted_count"], 1)
         vu = self.conn.execute("SELECT valid_until FROM memory_version WHERE id=?", (v_old,)).fetchone()[0]
         self.assertTrue(vu.endswith("Z") and "T" in vu)
-
-        # 5. Topic delete returns exact rowcount (not cumulative total_changes)
-        topic.create_topic(self.conn, "temp-topic")
-        dres = topic.delete_topic(self.conn, "temp-topic")
-        self.assertEqual(dres["deleted"], 1)
-        self.assertEqual(dres["memories_unlinked"], 0)
 
     def test_mcp_new_tools_readonly_client_and_tripwire_project_id(self):
         mid, _ = core.create_memory(

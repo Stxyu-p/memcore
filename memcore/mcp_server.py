@@ -706,8 +706,6 @@ def _tool_search(args: dict[str, Any]) -> dict[str, Any]:
     as_of = args.get("as_of")
     changed_since = args.get("changed_since")
     max_tokens = args.get("max_tokens")
-    if topics is not None:
-        topics = [str(t).strip() for t in (topics if isinstance(topics, list) else [topics]) if str(t).strip()]
     with _client(args) as mc:
         hits = mc.search(
             query.strip(),
@@ -734,8 +732,6 @@ def _tool_list(args: dict[str, Any]) -> dict[str, Any]:
     limit = max(1, min(100, int(args.get("limit") or 20)))
     offset = max(0, int(args.get("offset") or 0))
     include_content = bool(args.get("include_content", False))
-    if topics is not None:
-        topics = [str(t).strip() for t in (topics if isinstance(topics, list) else [topics]) if str(t).strip()]
     with _client(args, readonly=True) as mc:
         assert mc.conn is not None
         rows = core.list_memories(

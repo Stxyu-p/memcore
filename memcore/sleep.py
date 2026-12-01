@@ -92,7 +92,7 @@ def consolidate_memories(
         partitions.setdefault(key, []).append(r)
 
     clusters: list[list] = []
-    for key in sorted(partitions, key=lambda k: (sorted(k[0]), k[1], k[2])):
+    for key in sorted(partitions, key=lambda k: (k[0], k[1])):
         clusters.extend(cluster_memories(partitions[key]))
 
     for cluster in clusters:

@@ -70,13 +70,12 @@ def compact_project_memories(
     new_ids: list[str] = []
     with store.write_tx(conn):
         now = _now()
-        for key in sorted(partitions, key=lambda k: (sorted(k[0]), k[1], k[2])):
+        for key in sorted(partitions, key=lambda k: (k[0], k[1])):
             group = partitions[key]
-            topic_set, scope, mtype = key
+            scope, mtype = key
             bullets = "\n".join(f"- {r[2].strip()}" for r in group)
-            domain = f" [{', '.join(sorted(topic_set))}]" if topic_set else ""
             synthesis_content = (
-                f"Consolidated {mtype} snapshot{domain} ({len(group)} items, "
+                f"Consolidated {mtype} snapshot ({len(group)} items, "
                 f"older than {older_than_days}d):\n{bullets}"
             )
             new_mem_id, _ = create_memory(
@@ -88,7 +87,6 @@ def compact_project_memories(
                 memory_type=mtype,
                 lifecycle="accepted",
                 reason=f"Compaction of {len(group)} historical {mtype} memories ({older_than_days}d cutoff)",
-                topics=sorted(topic_set) or None,
                 _manage_transaction=False,
             )
             new_ids.append(new_mem_id)

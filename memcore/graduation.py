@@ -154,13 +154,6 @@ def draft_graduation_candidate(
     ).fetchall()
 
     resolved_category = str(category or "").strip()
-    if not resolved_category and store._table_exists(conn, "memory_topic"):
-        trow = conn.execute(
-            "SELECT topic_id FROM memory_topic WHERE memory_id = ? ORDER BY topic_id ASC LIMIT 1",
-            (mid,),
-        ).fetchone()
-        if trow and trow[0]:
-            resolved_category = str(trow[0]).split("/", 1)[0]
     if not resolved_category:
         resolved_category = "devops" if mtype in ("fact", "decision") else str(mtype or "devops")
 

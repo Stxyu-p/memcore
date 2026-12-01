@@ -10,7 +10,6 @@ Speaks newline-delimited JSON-RPC 2.0 on stdin/stdout. Tools:
   memory_feedback       — mark a memory accepted, rejected, or stale after use
   memory_review_queue   — list pending raw MemCore journal events for curation
   memory_review_decide  — apply a governed semantic verdict (remember/ignore/defer) to a pending journal event
-  memory_triple_query   — query governed knowledge triples (subject/predicate/object) bound to memories
   memory_status         — inspect MemCore database health, WAL mode, and memory counts
 
 Register in Antigravity, Claude Code, Codex, Cursor, or any MCP client:
@@ -123,11 +122,6 @@ TOOLS = [
                     "type": "boolean",
                     "description": "Auto-detect existing workspace file path in content for SHA-256 provenance (default: true)",
                 },
-                "topics": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "Optional knowledge topic slugs (e.g. ['trading/strategies']); ancestors auto-created",
-                },
             },
             "required": ["content"],
             "additionalProperties": False,
@@ -169,11 +163,6 @@ TOOLS = [
                     "type": "integer",
                     "description": "Optional token budget cap; packs results and downgrades overflow items to previews",
                 },
-                "topics": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "Optional topic slugs to narrow search results",
-                },
                 "project": {"type": "string", "description": f"Project namespace (default: {DEFAULT_PROJECT})"},
                 },
             "required": [],
@@ -205,11 +194,6 @@ TOOLS = [
                 "include_content": {
                     "type": "boolean",
                     "description": "Return full content instead of preview (default: false)",
-                },
-                "topics": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "Optional topic slugs to narrow listed memories",
                 },
                 "project": {"type": "string", "description": f"Project namespace (default: {DEFAULT_PROJECT})"},
                 },
@@ -610,11 +594,6 @@ def _tool_remember(args: dict[str, Any]) -> dict[str, Any]:
             "memory_type": mtype,
             "receipt": f"🧠 [MemCore: remembered {mtype} #{mid}]",
         }
-        if topic_mode == "auto":
-            if topics:
-                out["auto_topics"] = topics
-        elif suggested:
-            out["suggested_topics"] = suggested
         if row and row[0]:
             out["source_file"] = row[0]
         if row and row[1]:
@@ -670,7 +649,7 @@ def _tool_list(args: dict[str, Any]) -> dict[str, Any]:
             memory_type=args.get("type"),
             verification=args.get("verification"),
             freshness=args.get("freshness"),
-            limit=limit, offset=offset, topics=topics,
+            limit=limit, offset=offset,
         )
         items = []
         for r in rows:

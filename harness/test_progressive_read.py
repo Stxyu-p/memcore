@@ -124,11 +124,11 @@ class ProgressiveReadTests(unittest.TestCase):
             os.environ.pop("MEMCORE_AGENT", None)
             os.environ.pop("MEMCORE_DB_PATH", None)
 
-    def test_memcore_read_outline_cli(self):
+    def test_memcore_show_outline_cli(self):
         completed = subprocess.run(
             [
                 sys.executable, "-m", "memcore", "--db", self.db_path,
-                "read", self.memory_id, "--agent", "alpha", "--level", "outline", "--json",
+                "show", self.memory_id, "--agent", "alpha", "--level", "outline", "--json",
             ],
             capture_output=True,
             text=True,

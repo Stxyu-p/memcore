@@ -112,7 +112,12 @@ def cmd_list(args):
 
 
 def cmd_show(args):
-    """Full inspector for one memory: labels, provenance, versions, tombstone, links."""
+    """Full inspector for one memory: labels, provenance, versions, tombstone, links.
+
+    ``--level outline`` prints the compact outline instead of the full inspector.
+    """
+    if getattr(args, 'level', 'full') != 'full':
+        return _show_level(args)
     conn = _open_readonly(args)
     try:
         agent_id, exists = _agent_identity_or_exit(conn, args.agent)
@@ -192,10 +197,8 @@ def cmd_show(args):
         print('linked decisions: none')
 
 
-def cmd_read(args):
-    """Read a memory as a compact outline or delegate to the full inspector."""
-    if getattr(args, 'level', 'full') == 'full':
-        return cmd_show(args)
+def _show_level(args):
+    """Compact outline view of one memory (`show --level outline`)."""
 
     conn = _open_readonly(args)
     try:

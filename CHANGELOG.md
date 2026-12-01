@@ -4,6 +4,25 @@ All notable changes to MemCore are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.0] - 2026-12-01
+
+### Removed
+- **Migration `0025_drop_decision_tables`:** drops the 3 remaining retired
+  decision-layer tables (`decision`, `decision_fts`, `decision_link`; SQLite
+  table count 29 → 22). `ingest_analysis` is intentionally retained because
+  `apply_semantic_analysis()` actively writes to it for `memory_review_decide`
+  and Hermes semantic review.
+- **Dead decision/tripwire health & vault hooks:** removed obsolete
+  `_decision_fts_sync_report` and `_tripwire_fts_sync_report` from `store.py`
+  and `cli_doctor.py`, removed broken decision-table import/export branches in
+  `vault.py` and `export_project.py` (plus `cli_ops.py`), and removed no-op
+  `--topic` CLI flags from `__main__.py`. Updated `memory_show` description in
+  `integrations/hermes/memcore/plugin.py`.
+
+### Fixed
+- **`memcore pulse` & `doctor` decision counts:** now query active `memory`
+  rows with `type='decision'` rather than the empty retired `decision` table.
+
 ## [3.2.0] - 2026-12-01
 
 ### Removed

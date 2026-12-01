@@ -345,9 +345,52 @@ def query_fact_incompatible(query, fact, query_tok=None, query_numbers=None,
     return False
 
 
+#: How many tokens after an English/standalone negation marker belong to the
+#: negated span. Thai glues the marker onto the predicate ('ไม่ใช่ Flash'),
+#: which the remainder-of-token path handles separately.
+_NEGATION_WINDOW = 4
+
+#: Shortest token that can name a predicate; filters particles and 'ใช่'.
+_PREDICATE_MIN_LEN = 4
+
+
+def _negated_span(content):
+    """Content tokens the negation in ``content`` actually applies to.
+
+    'no Store Manager POS export' -> {store, manager, export}
+    'ไม่ใช่ Flash UFS swap'       -> {flash, swap}
+    'ห้ามใช้ gateway 9router'     -> {ใช้, gateway, 9router, ...}
+
+    Precision over recall: an empty span means "cannot tell what is negated",
+    which is reported as no conflict rather than a false one.
+    """
+    toks = _tokens(content)
+    span = set()
+    for i, tok in enumerate(toks):
+        rest = ''
+        hit = tok in _NEGATIVE_EN or tok in _NEGATIVE_TH
+        if not hit:
+            for marker in _NEGATIVE_TH:
+                if tok.startswith(marker) and len(tok) > len(marker):
+                    hit, rest = True, tok[len(marker):]
+                    break
+        if not hit:
+            continue
+        if len(rest) >= _PREDICATE_MIN_LEN - 1:
+            span.add(rest)
+        for nxt in toks[i + 1:i + 1 + _NEGATION_WINDOW]:
+            if len(nxt) < _PREDICATE_MIN_LEN:
+                continue
+            if nxt in _NEGATIVE_EN or nxt in _NEGATIVE_TH:
+                continue
+            span.add(nxt)
+    return span
+
+
 def is_contradiction_pair(a, b):
-    """True if two contents disagree: same subject key, opposite polarity,
-    or same subject with disjoint non-empty number sets.
+    """True if two contents disagree: same subject key, opposite polarity
+    aimed at a shared predicate, or same subject with disjoint non-empty
+    number sets.
 
     Returns (is_contradiction, reason).
     """
@@ -356,7 +399,13 @@ def is_contradiction_pair(a, b):
         return False, 'different_subject'
     pa, pb = polarity(a), polarity(b)
     if pa != pb and (pa, pb) in ((0, -1), (-1, 0)):
-        return True, 'polarity'
+        # Same subject + opposite polarity is not enough: any two facts about
+        # the same subject trip it when one sentence merely contains 'ไม่' or
+        # 'no' about an unrelated aspect. A real contradiction negates the SAME
+        # thing, so the negated span must name content the affirming claim has.
+        negating, affirming = (a, b) if pa == -1 else (b, a)
+        if _negated_span(negating) & set(_tokens(affirming)):
+            return True, 'polarity'
     na, nb = numbers(a), numbers(b)
     if _numbers_disagree(na, nb):
         return True, 'numeric'

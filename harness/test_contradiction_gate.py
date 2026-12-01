@@ -508,3 +508,121 @@ class AcceptedCreateChokePointTests(unittest.TestCase):
             core.pre_accept_conflict_check(self.conn, self.project, content))
         self.assertEqual(by_prefilter, by_scan)
         self.assertTrue(by_scan)
+
+
+class ConflictResolutionTests(unittest.TestCase):
+    """conflict -> accepted: the missing inverse of mark_contradiction."""
+
+    def setUp(self):
+        self.tmp = mkdtemp(prefix='memcore_resolve_')
+        self.db = os.path.join(self.tmp, 'memory.db')
+        self.conn = store.open_store(self.db)
+        self.project = 'proj-resolve'
+        self.agent = 'agent-alice'
+        self.conn.execute("INSERT INTO project (id,name) VALUES (?,?)",
+                          (self.project, 'resolve'))
+        self.conn.execute(
+            "INSERT INTO agent (id,name,profile_key) VALUES (?,?,?)",
+            (self.agent, 'alice', 'alice'))
+        self.conn.execute(
+            'INSERT INTO project_membership (project_id,agent_id,role) '
+            'VALUES (?,?,?)', (self.project, self.agent, 'owner'))
+        self.conn.commit()
+        self.a = core.create_memory(
+            self.conn, self.project, self.agent, 'gateway port is 8080',
+            scope='project', lifecycle='accepted')[0]
+        self.b = core.create_memory(
+            self.conn, self.project, self.agent, 'retry budget is 3 attempts',
+            scope='project', lifecycle='accepted')[0]
+
+    def tearDown(self):
+        try:
+            self.conn.close()
+        except Exception:
+            pass
+        for suffix in ('', '-wal', '-shm'):
+            try:
+                os.unlink(self.db + suffix)
+            except OSError:
+                pass
+
+    def _lifecycle(self, mid):
+        return self.conn.execute(
+            'SELECT lifecycle FROM memory WHERE id=?', (mid,)).fetchone()[0]
+
+    def test_survivor_returns_to_accepted(self):
+        core.mark_contradiction(self.conn, self.a, self.b, self.agent, 'disagree')
+        self.assertEqual(self._lifecycle(self.a), 'conflict')
+        core.resolve_conflict(self.conn, self.a, self.agent, 'b was wrong')
+        self.assertEqual(self._lifecycle(self.a), 'accepted')
+        # The losing side is never mutated implicitly.
+        self.assertEqual(self._lifecycle(self.b), 'conflict')
+        actions = [r[0] for r in self.conn.execute(
+            "SELECT action FROM audit_event WHERE memory_id=? ORDER BY id", (self.a,))]
+        self.assertIn('conflict_resolved', actions)
+
+    def test_non_conflict_row_is_refused(self):
+        with self.assertRaises(core.MemCoreError):
+            core.resolve_conflict(self.conn, self.a, self.agent, 'no conflict here')
+
+    def test_reason_is_required(self):
+        core.mark_contradiction(self.conn, self.a, self.b, self.agent, 'disagree')
+        with self.assertRaises(core.MemCoreError):
+            core.resolve_conflict(self.conn, self.a, self.agent, '   ')
+
+
+class PolarityPrecisionTests(unittest.TestCase):
+    """Same subject + opposite polarity is not a contradiction by itself.
+
+    Regression: two true facts about the same subject were parked as 'conflict'
+    because one sentence happened to contain 'ไม่' or 'no' about an unrelated
+    aspect. Rejecting that case is the point of this gate's precision.
+    """
+
+    REFRESH_LOCK = (
+        'Device X firmware notes: refresh lock requires system min_refresh_rate '
+        '120.0, peak_refresh_rate 120.0, secure refresh_rate 120, and system '
+        'is_smart_fps 0 (disables idle down-stepping to 60Hz), verified with '
+        'dumpsys display at idle.')
+    ZRAM_NOTE = (
+        'Device X firmware notes: memory extension is off, SwapTotal 8GB in '
+        '/proc/meminfo is native ZRAM compression in LPDDR RAM, not a Flash UFS '
+        'swap file.')
+    SALES_BASELINE = (
+        'Store 42 north branch report: Wk45 sales 1,952,170 THB, O2O '
+        'sales 284,350 THB, shift roster 14-20 staff/day with only 3 '
+        'Merchandise Assoc')
+    AUDIT_BRIEF = (
+        'Store 42 north branch report: internship brief, HBA zone (3 walkways), promo '
+        'price-tag changes on Thursdays; constraints: 15-day floor-only audit, '
+        'no POS export available')
+
+    def test_negation_about_another_aspect_is_not_a_conflict(self):
+        self.assertEqual(
+            cd.is_contradiction_pair(self.REFRESH_LOCK, self.ZRAM_NOTE),
+            (False, 'agree_or_unknown'))
+        self.assertEqual(
+            cd.is_contradiction_pair(self.SALES_BASELINE, self.AUDIT_BRIEF),
+            (False, 'agree_or_unknown'))
+
+    def test_negation_aimed_at_the_same_predicate_still_fires(self):
+        hit, reason = cd.is_contradiction_pair(
+            'ใช้ gateway proxy สำหรับการเชื่อมต่อ',
+            'ห้ามใช้ gateway proxy สำหรับการเชื่อมต่อ')
+        self.assertTrue(hit)
+        self.assertEqual(reason, 'polarity')
+
+    def test_glued_thai_negation_of_the_same_verb_still_fires(self):
+        hit, reason = cd.is_contradiction_pair(
+            'เปิดใช้งาน memory extension บนเครื่องนี้',
+            'ไม่เปิดใช้งาน memory extension บนเครื่องนี้')
+        self.assertTrue(hit)
+        self.assertEqual(reason, 'polarity')
+
+    def test_negated_span_names_the_predicate(self):
+        self.assertEqual(cd._negated_span(self.ZRAM_NOTE), {'flash', 'swap'})
+        self.assertIn('export', cd._negated_span(self.AUDIT_BRIEF))
+
+
+if __name__ == '__main__':
+    unittest.main()

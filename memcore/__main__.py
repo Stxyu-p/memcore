@@ -88,6 +88,7 @@ from .cli_memory import (
     cmd_tombstone_override,
     cmd_contradictions,
     cmd_mark_conflict,
+    cmd_resolve_conflict,
     cmd_history,
     cmd_corroborate,
     cmd_golden_list,
@@ -652,6 +653,19 @@ def main(argv=None):
     p.add_argument('--confirm', action='store_true',
                    help='actually perform the marking (preview otherwise)')
     p.set_defaults(func=cmd_mark_conflict)
+
+    p = sub.add_parser(
+        'resolve-conflict',
+        help='declare the survivor of a conflict (conflict -> accepted)',
+        parents=[common])
+    p.add_argument('--project', required=True,
+                   help='project id/UUID or unique name/slug')
+    p.add_argument('--agent', help="acting agent name (default: the store's agent)")
+    p.add_argument('memory_id', help='the memory that wins the conflict')
+    p.add_argument('--reason', required=True)
+    p.add_argument('--confirm', action='store_true',
+                   help='actually perform the resolution (preview otherwise)')
+    p.set_defaults(func=cmd_resolve_conflict)
 
     p = sub.add_parser('history', help='show the version valid at a timestamp', parents=[common])
     p.add_argument('--agent', help="reading agent name (default: the store's agent)")

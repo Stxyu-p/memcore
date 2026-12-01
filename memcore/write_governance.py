@@ -432,6 +432,34 @@ def mark_contradiction(conn, memory_id_a, memory_id_b, agent_id,
 
 
 
+def resolve_conflict(conn, memory_id, agent_id, reason,
+                     _manage_transaction=True):
+    """Declare the survivor of a marked conflict: conflict → accepted.
+
+    ``mark_contradiction`` had no inverse — rejecting one side tombstoned it
+    but left the other side parked in ``conflict`` forever. This is the missing
+    half: it promotes exactly
+    one row back to accepted and audits why. The losing side still needs its
+    own reject/supersede, so nothing is deleted implicitly. Returns True.
+    """
+    if not isinstance(reason, str) or not reason.strip():
+        raise MemCoreError('resolve_conflict requires a reason')
+    reason = scrub_secrets(reason)
+    with store.write_tx(conn, manage=_manage_transaction):
+        project_id, _scope, _owner, lifecycle, _role = (
+            _require_memory_write_access(conn, memory_id, agent_id))
+        if lifecycle != 'conflict':
+            raise MemCoreError(
+                f'memory {memory_id} is {lifecycle}, not conflict; nothing to resolve')
+        conn.execute(
+            "UPDATE memory SET lifecycle='accepted', updated_at=? WHERE id=?",
+            (_now(), memory_id),
+        )
+        _audit(conn, 'conflict_resolved', agent_id, memory_id, project_id,
+               {'reason': reason})
+    return True
+
+
 def pre_accept_conflict_check(conn, project_id, content, exclude_memory_id=None):
     """Read-only contradiction pre-check for auto-accept gates.
 

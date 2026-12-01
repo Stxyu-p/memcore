@@ -4,13 +4,27 @@ All notable changes to MemCore are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [3.2.0] - 2026-12-01
 
 ### Removed
 - **`memcore read`** folded into `show --level outline`. The progressive read was
   CLI-only — no MCP or native-provider surface — so the agent that owns the
   memory could never call it. `show ID` keeps the full inspector; `show ID
   --level outline` prints the compact view.
+- **`tripwire` merged into `gotchas`:** file-anchored lessons and invariants stay
+  in `gotchas`; removed `tripwire.py`, `cli_tripwire.py`, the 3 MCP `memory_tripwire_*`
+  tools (MCP 21 → 18 tools, CLI 49 → 48), and the obsolete MCP surface gate.
+- **Migration `0024_drop_unused_domains`:** drops the 5 empty retired tables
+  (`memory_topic`, `knowledge_topic`, `memory_triple`, `tripwire`, `tripwire_fts`),
+  stops `apply_migrations` from recreating `_TRIPWIRE_REGISTRY`, and removes
+  dead `triples` / `decisions` / `topics` lookups from `recall.get_memory_detail`
+  and `memcore show`.
+
+### Fixed
+- **MCP `memory_remember` & `memory_list` `NameError`:** removed leftover
+  `topic_mode` / `topics` / `suggested` references in `mcp_server.py` (`_tool_remember`,
+  `_tool_list`) and stale `topics` properties from MCP tool schemas, plus
+  added `harness/test_mcp_server.py` round-trip regression tests.
 
 ## [3.1.0] - 2026-12-01
 

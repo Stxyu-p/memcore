@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- **`memcore read`** folded into `show --level outline`. The progressive read was
+  CLI-only — no MCP or native-provider surface — so the agent that owns the
+  memory could never call it. `show ID` keeps the full inspector; `show ID
+  --level outline` prints the compact view.
+
 ## [3.1.0] - 2026-12-01
 
 ### Removed

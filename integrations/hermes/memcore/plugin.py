@@ -1181,7 +1181,7 @@ TOOL_SCHEMAS = [
     },
     {
         'name': 'memory_show',
-        'description': 'Inspect one memory in full: labels, provenance, version chain, tombstones, triples, linked decisions.',
+        'description': 'Inspect one memory in full: labels, provenance, version chain, tombstones.',
         'parameters': {
             'type': 'object',
             'properties': {'memory_id': {'type': 'string'}},

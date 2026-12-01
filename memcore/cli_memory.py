@@ -279,8 +279,10 @@ def cmd_pulse(args):
             'ORDER BY a.id DESC LIMIT 5', params
         ).fetchall()
         decisions = conn.execute(
-            "SELECT COUNT(*) FROM decision WHERE project_id = ? "
-            "AND (scope = 'project' OR owner_agent_id = ?)", params
+            "SELECT COUNT(*) FROM memory m WHERE m.project_id = ? "
+            "AND m.type = 'decision' AND m.lifecycle NOT IN ('superseded','rejected','disabled') "
+            f"AND {vis}",
+            params,
         ).fetchone()[0]
         journal = ingest.journal_stats(conn, project_id, agent_id)
     finally:

@@ -182,8 +182,6 @@ def main(argv=None):
                    help='optional repository commit for provenance context')
     p.add_argument('--source-hash', default=None,
                    help='optional SHA-256; must match --source-file')
-    p.add_argument('--topic', action='append', default=None, dest='topics',
-                   help='optional knowledge topic slug (repeatable); ancestors auto-created')
     p.set_defaults(func=cmd_remember)
 
     p = sub.add_parser('search', help='FTS5 search over memories', parents=[common])
@@ -198,8 +196,6 @@ def main(argv=None):
                    help='optional ISO-8601 timestamp for point-in-time bitemporal query')
     p.add_argument('--changed-since', default=None, dest='changed_since',
                    help='optional ISO-8601 timestamp to return only memories updated since then')
-    p.add_argument('--topic', action='append', default=None, dest='topics',
-                   help='optional knowledge topic slug (repeatable) to narrow results')
     p.set_defaults(func=cmd_search)
 
     p = sub.add_parser('list', help='browse memories (read-only, filterable)', parents=[common])
@@ -219,8 +215,6 @@ def main(argv=None):
                    choices=['current', 'aging', 'stale'])
     p.add_argument('--limit', type=int, default=20)
     p.add_argument('--offset', type=int, default=0)
-    p.add_argument('--topic', action='append', default=None, dest='topics',
-                   help='optional knowledge topic slug (repeatable) to narrow results')
     p.add_argument('--json', action='store_true', dest='json')
     p.set_defaults(func=cmd_list)
 

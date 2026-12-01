@@ -359,8 +359,10 @@ def stats(conn):
     grad_cands = skill_graduation_candidates(conn, include_content=False)
     return {
         "memories_total": one("SELECT COUNT(*) FROM memory"),
-        "decisions_total": (one("SELECT COUNT(*) FROM decision")
-                           if store._table_exists(conn, "decision") else 0),
+        "decisions_total": one(
+            "SELECT COUNT(*) FROM memory WHERE type = 'decision' "
+            "AND lifecycle NOT IN ('superseded','rejected','disabled')"
+        ),
         "by_lifecycle": by_lifecycle,
         "by_scope": by_scope,
         "top_agents": [{"agent": n, "memories": c} for n, c in top_agents],

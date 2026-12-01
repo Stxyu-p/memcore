@@ -122,17 +122,11 @@ def build_doctor_envelope(report: dict, skip_binding: bool = False) -> dict:
     })
 
     # 2. fts_indexes
-    fts_ok = (
-        report['fts_index']['in_sync']
-        and report['decision_fts_index']['in_sync']
-    )
+    fts_ok = report['fts_index']['in_sync']
     checks.append({
         'id': 'fts_indexes',
         'status': 'ok' if fts_ok else 'fail',
-        'detail': (
-            f"memory_fts={report['fts_index']['in_sync']}, "
-            f"decision_fts={report['decision_fts_index']['in_sync']}"
-        ),
+        'detail': f"memory_fts={report['fts_index']['in_sync']}",
         'fix_hint': 'Rebuild FTS5 index via SQLite FTS rebuild command' if not fts_ok else '',
     })
 
@@ -140,7 +134,6 @@ def build_doctor_envelope(report: dict, skip_binding: bool = False) -> dict:
     gov_bad = (
         bool(report['memory_fingerprint_violations'])
         or bool(report['unguarded_rejected_memories'])
-        or bool(report.get('unguarded_rejected_decisions'))
         or bool(report['tombstone_violations'])
         or bool(report['agent_name_collisions'])
         or bool(report['project_name_collisions'])
@@ -268,7 +261,6 @@ def build_doctor_envelope(report: dict, skip_binding: bool = False) -> dict:
         'checks': checks,
         'metrics': {
             'tombstones_active': int(report['tombstones']['active']),
-            'decision_count': int(report.get('decision_count', 0)),
             'snapshots': int(bkp['snapshot_count']),
             'journal_events': int(j['total_events']),
             'skill_graduation_candidates': int(sg.get('candidate_count', 0)),
@@ -409,7 +401,6 @@ def _print_doctor_bindings(report, skip_binding):
 
 def _print_doctor_health(report):
     print(f"fts index: in_sync={report['fts_index']['in_sync']}")
-    print(f"decision fts index: in_sync={report['decision_fts_index']['in_sync']}")
     prov = report['provenance']
     print(
         f"provenance: {prov['checked']} checked "
@@ -494,13 +485,11 @@ def _doctor_unhealthy(report, skip_binding=False) -> bool:
         bool(report['current_version_ownership_violations']),
         bool(report['memory_fingerprint_violations']),
         bool(report['unguarded_rejected_memories']),
-        bool(report.get('unguarded_rejected_decisions')),
         bool(report['tombstone_violations']),
         bool(report['agent_name_collisions']),
         bool(report['project_name_collisions']),
         not report['store_parent_writable'],
         not report['fts_index']['in_sync'],
-        not report['decision_fts_index']['in_sync'],
         not report['backups']['recovery_ready'],
         report['provenance']['invalid'] > 0,
         report['migration_locks'] != 'none',

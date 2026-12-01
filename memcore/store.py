@@ -177,6 +177,15 @@ DROP TABLE IF EXISTS tripwire_fts;
 DROP TABLE IF EXISTS tripwire;
 """
 
+_DROP_DECISION_TABLES = """
+-- 0025: drop the retired decision-layer tables (code removed in 3.1.0;
+-- decisions live as regular memories with type='decision'). All 3 tables held
+-- 0 rows in every store and no writer survives.
+DROP TABLE IF EXISTS decision_link;
+DROP TABLE IF EXISTS decision_fts;
+DROP TABLE IF EXISTS decision;
+"""
+
 MIGRATIONS = [
     ('0001_initial_contract', None),  # None = apply schema.sql verbatim
     ('0002_fts_sync_triggers', _FTS_TRIGGERS),
@@ -215,6 +224,7 @@ CREATE INDEX IF NOT EXISTS idx_tombstone_fingerprint ON tombstone(claim_fingerpr
     ('0022_drop_embedding', _DROP_EMBEDDING),
     ('0023_knowledge_topics', _KNOWLEDGE_TOPICS),
     ('0024_drop_unused_domains', _DROP_UNUSED_DOMAINS),
+    ('0025_drop_decision_tables', _DROP_DECISION_TABLES),
 ]
 
 
@@ -1037,30 +1047,6 @@ def check_migration_lock(conn):
 
 
 
-def _decision_fts_sync_report(conn) -> dict:
-    """FTS rowid count vs decision count; in_sync is the health contract."""
-    if not _table_exists(conn, 'decision'):
-        return {'fts_rows': 0, 'decision_rows': 0, 'in_sync': True}
-    fts_rows = conn.execute('SELECT COUNT(*) FROM decision_fts').fetchone()[0]
-    dec_rows = conn.execute('SELECT COUNT(*) FROM decision').fetchone()[0]
-    return {'fts_rows': fts_rows, 'decision_rows': dec_rows,
-            'in_sync': fts_rows == dec_rows}
-
-
-def _tripwire_fts_sync_report(conn) -> dict:
-    """Tripwire FTS rowid count vs tripwire count; in_sync is the health contract."""
-    if not _table_exists(conn, 'tripwire') or not _table_exists(conn, 'tripwire_fts'):
-        return {'available': False, 'fts_rows': 0, 'tripwire_rows': 0, 'in_sync': True}
-    fts_rows = conn.execute('SELECT COUNT(*) FROM tripwire_fts').fetchone()[0]
-    tw_rows = conn.execute('SELECT COUNT(*) FROM tripwire').fetchone()[0]
-    return {
-        'available': True,
-        'fts_rows': fts_rows,
-        'tripwire_rows': tw_rows,
-        'in_sync': fts_rows == tw_rows,
-    }
-
-
 def _fts_sync_report(conn) -> dict:
     """FTS rowid count vs version count; in_sync is the health contract."""
     fts_rows = conn.execute(
@@ -1146,8 +1132,6 @@ def inspect_storage_health(conn, db_path) -> dict:
         'current_version_ownership_violations':
             _current_version_ownership_violations(conn),
         'fts_index': _fts_sync_report(conn),
-        'decision_fts_index': _decision_fts_sync_report(conn),
-        'tripwire_fts_index': _tripwire_fts_sync_report(conn),
         'migration_locks': check_migration_lock(conn) or 'none',
         'backups': verify_backups(str(db_path)),
         'provenance': verify_all_seals(conn),

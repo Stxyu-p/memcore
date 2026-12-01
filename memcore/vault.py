@@ -173,44 +173,7 @@ def export_vault(
             except OSError:
                 pass
 
-    # 3. Decisions
-    dec_sql = """
-        SELECT id, project_id, scope, title, context, options, chosen,
-               rationale, consequences, status, lifecycle, verification, freshness, created_at
-        FROM decision
-        WHERE status != 'rejected'
-    """
-    d_params: list[Any] = []
-    if project_id:
-        dec_sql += " AND project_id = ?"
-        d_params.append(project_id)
-    dec_sql += " ORDER BY created_at ASC"
-
-    dec_rows = conn.execute(dec_sql, d_params).fetchall()
-    for d in dec_rows:
-        meta = {
-            "id": d[0], "title": d[3], "scope": d[2], "status": d[9],
-            "lifecycle": d[10], "verification": d[11], "freshness": d[12],
-            "chosen": d[6], "date": d[13][:10] if d[13] else None,
-        }
-        body_parts = []
-        if d[4]:
-            body_parts.append(f"## Context\n{d[4]}")
-        if d[5]:
-            body_parts.append(f"## Options\n{d[5]}")
-        if d[7]:
-            body_parts.append(f"## Rationale\n{d[7]}")
-        if d[8]:
-            body_parts.append(f"## Consequences\n{d[8]}")
-        body = "\n\n".join(body_parts) if body_parts else d[3]
-        d_slug = _slugify(d[3])
-        d_date = meta["date"] or "undated"
-        dec_file = decisions_path / f"{d_date}-{d_slug}.md"
-        atomic_write_text(dec_file, _render_frontmatter(meta, body))
-        stats["decisions"] += 1
-        stats["files_written"] += 1
-
-    # 4. Tombstones
+    # 3. Tombstones
     tomb_sql = "SELECT id, claim_fingerprint, scope, reason, created_at FROM tombstone WHERE overridden_by IS NULL ORDER BY created_at ASC"
     tomb_rows = conn.execute(tomb_sql).fetchall()
     if tomb_rows:
@@ -439,62 +402,6 @@ def import_vault(
                 _restore_lifecycle(conn, new_id, target_life, agent_id)
                 stats["memories_created"] += 1
 
-    if (v_path / "decisions").is_dir():
-        from memcore.decision import create_decision as _create_decision
-
-        for dec_file in sorted((v_path / "decisions").glob("*.md")):
-            try:
-                dec_content = dec_file.read_text(encoding="utf-8")
-            except Exception:
-                continue
-            for meta, body in _parse_multi_frontmatter(dec_content):
-                body = body.strip()
-                if not body:
-                    continue
-                d = _parse_decision_frontmatter(meta, body)
-                title = d.get("title", "").strip()
-                rationale = d.get("rationale") or ""
-                if not title or not rationale:
-                    # decisions always carry a rationale; skip stray files
-                    continue
-                existing = conn.execute(
-                    "SELECT 1 FROM decision WHERE project_id = ? AND title = ? AND rationale = ?",
-                    (project_id, title, rationale),
-                ).fetchone()
-                if existing:
-                    stats["unchanged"] += 1
-                    continue
-                opts = d.get("options")
-                options_list = None
-                if opts:
-                    try:
-                        parsed = json.loads(opts)
-                        options_list = parsed if isinstance(parsed, list) else None
-                    except Exception:
-                        options_list = None
-                scope_in = d.get("scope") or "project"
-                if scope_in not in ("project", "private"):
-                    # treat an unknown scope like project rather than inventing a row
-                    scope_in = "project"
-                _create_decision(
-                    conn,
-                    project_id=project_id,
-                    agent_id=agent_id,
-                    title=title,
-                    rationale=rationale,
-                    scope=scope_in,
-                    context=d.get("context"),
-                    options=options_list,
-                    chosen=d.get("chosen"),
-                    consequences=d.get("consequences"),
-                    status=d.get("status", "proposed"),
-                    lifecycle=d.get("lifecycle") or "accepted",
-                    verification=d.get("verification", "unverified"),
-                    freshness=d.get("freshness", "current"),
-                    _manage_transaction=True,
-                )
-                stats["decisions_created"] += 1
-
     return stats
 
 
@@ -563,7 +470,6 @@ def rebuild_vault_to_db(
         rebuilt_memories = stats["memories_created"] + stats["memories_superseded"] + stats["unchanged"]
         return {
             "memories_rebuilt": rebuilt_memories,
-            "decisions_rebuilt": stats.get("decisions_created", 0),
             "tombstones_rebuilt": tomb_count,
             "tombstones_truncated": tomb_truncated,
             "vault_dir": str(v_path),

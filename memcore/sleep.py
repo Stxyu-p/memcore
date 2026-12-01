@@ -84,22 +84,15 @@ def consolidate_memories(
     """
     rows = conn.execute(sql, (project_id, agent_id)).fetchall()
 
-    # Partition rows by (topic set, scope, type) so consolidation never merges
-    # across knowledge domains or visibility classes. Memories with no topic
-    # go into their own partition (frozenset() key). Using the full topic set
-    # (not a single representative) keeps memories that share ANY topic in the
-    # same partition so they can still consolidate.
-    from .topic import topics_by_memory
-    topic_of = topics_by_memory(conn)
-
+    # Partition rows by (scope, type) so consolidation never merges across
+    # visibility classes or memory kinds.
     partitions: dict[tuple, list] = {}
     for r in rows:
-        mid = r[0]
-        key = (topic_of.get(mid, frozenset()), r[2], r[3])
+        key = (r[2], r[3])
         partitions.setdefault(key, []).append(r)
 
     clusters: list[list] = []
-    for key in sorted(partitions, key=lambda k: (sorted(k[0]), k[1], k[2])):
+    for key in sorted(partitions, key=lambda k: (k[0], k[1])):
         clusters.extend(cluster_memories(partitions[key]))
 
     for cluster in clusters:

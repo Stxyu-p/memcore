@@ -15,7 +15,6 @@ import uuid
 from typing import Any
 
 from . import store
-from . import decision
 from .write import create_memory, fingerprint, MemCoreError
 from .write_support import _new_id, _now
 

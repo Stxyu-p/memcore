@@ -49,14 +49,11 @@ def export_vault(
     v_path = _normalize_vault_path(vault_dir)
     v_path.mkdir(parents=True, exist_ok=True)
     wiki_path = v_path / "wiki"
-    decisions_path = v_path / "decisions"
     wiki_path.mkdir(parents=True, exist_ok=True)
-    decisions_path.mkdir(parents=True, exist_ok=True)
 
     stats = {
         "profile_memories": 0,
         "wiki_memories": 0,
-        "decisions": 0,
         "tombstones": 0,
         "files_written": 0,
     }
@@ -141,15 +138,6 @@ def export_vault(
             meta["source_file"] = r[7]
         if r[8]:
             meta["source_commit"] = r[8]
-        # Optional knowledge topics on the memory (global slugs).
-        if store._table_exists(conn, 'memory_topic'):
-            t_rows = conn.execute(
-                'SELECT kt.id FROM memory_topic mt '
-                'JOIN knowledge_topic kt ON kt.id = mt.topic_id '
-                'WHERE mt.memory_id = ? ORDER BY kt.id', (r[0],)
-            ).fetchall()
-            if t_rows:
-                meta["topics"] = ",".join(row[0] for row in t_rows)
         # Optional knowledge triples bound to the CURRENT version only (JSON keeps
         # arbitrary subject/predicate/object text round-trippable). Sorted for
         # deterministic vault output so git diffs stay meaningful.

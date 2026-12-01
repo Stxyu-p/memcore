@@ -34,31 +34,10 @@ from .cli_support import (
     _agent_identity_or_exit,
 )
 
-from .cli_decision import (
-    cmd_decision_create,
-    cmd_decision_list,
-    cmd_decision_show,
-    cmd_decision_supersede,
-)
-
 from .cli_tripwire import (
     cmd_tripwire_arm,
     cmd_tripwire_check,
     cmd_tripwire_disarm,
-)
-
-from .cli_topic import (
-    cmd_topic_create,
-    cmd_topic_delete,
-    cmd_topic_list,
-    cmd_topic_show,
-    cmd_topic_update,
-)
-
-from .cli_trading import (
-    cmd_trade_record,
-    cmd_trade_review,
-    cmd_trade_thesis,
 )
 
 from .cli_gotchas import cmd_gotchas
@@ -341,105 +320,6 @@ def main(argv=None):
     p.add_argument('--apply', action='store_true',
                    help='perform the sweep (dry-run otherwise)')
     p.set_defaults(func=cmd_gc)
-
-    p = sub.add_parser('decision', help='governed decision records (why/how we decided)', parents=[common])
-    dsub = p.add_subparsers(dest='subcommand', required=True)
-    dc = dsub.add_parser('create', parents=[common])
-    dc.add_argument('--project', required=True)
-    dc.add_argument('--agent', help="agent id (default: the store's agent)")
-    dc.add_argument('--title', required=True)
-    dc.add_argument('--rationale', required=True)
-    dc.add_argument('--scope', default='project', choices=['project', 'private'])
-    dc.add_argument('--context', default=None)
-    dc.add_argument('--options', default=None, help='JSON array of options considered')
-    dc.add_argument('--chosen', default=None)
-    dc.add_argument('--consequences', default=None)
-    dc.add_argument('--status', default='proposed', choices=['proposed', 'accepted', 'rejected', 'superseded', 'deprecated'])
-    dc.add_argument('--lifecycle', default='candidate', choices=['candidate', 'accepted', 'conflict', 'superseded', 'rejected', 'disabled'])
-    dc.set_defaults(func=cmd_decision_create)
-    dl = dsub.add_parser('list', parents=[common])
-    dl.add_argument('--project', required=True)
-    dl.add_argument('--agent', help="agent id (default: the store's agent)")
-    dl.add_argument('--query', default=None)
-    dl.add_argument('--status', default=None)
-    dl.add_argument('--lifecycle', default=None)
-    dl.add_argument('--limit', type=int, default=20)
-    dl.set_defaults(func=cmd_decision_list)
-    ds = dsub.add_parser('show', parents=[common])
-    ds.add_argument('decision_id')
-    ds.add_argument('--agent', help="agent id (default: the store's agent)")
-    ds.set_defaults(func=cmd_decision_show)
-    dsp = dsub.add_parser('supersede', parents=[common])
-    dsp.add_argument('old_id')
-    dsp.add_argument('--agent', help="agent id (default: the store's agent)")
-    dsp.add_argument('--title', required=True)
-    dsp.add_argument('--rationale', required=True)
-    dsp.add_argument('--reason', default=None)
-    dsp.set_defaults(func=cmd_decision_supersede)
-
-    p = sub.add_parser('topic', help='governed knowledge topics (global catalog)', parents=[common])
-    tsub = p.add_subparsers(dest='subcommand', required=True)
-    tc = tsub.add_parser('create', parents=[common])
-    tc.add_argument('topic_id', help='slug path e.g. trading/strategies')
-    tc.add_argument('--name', default=None)
-    tc.add_argument('--description', default=None)
-    tc.add_argument('--json', action='store_true', dest='json')
-    tc.set_defaults(func=cmd_topic_create)
-    tl = tsub.add_parser('list', parents=[common])
-    tl.add_argument('--parent-id', default=None, dest='parent_id')
-    tl.add_argument('--json', action='store_true', dest='json')
-    tl.set_defaults(func=cmd_topic_list)
-    ts = tsub.add_parser('show', parents=[common])
-    ts.add_argument('topic_id')
-    ts.add_argument('--json', action='store_true', dest='json')
-    ts.set_defaults(func=cmd_topic_show)
-    tu = tsub.add_parser('update', parents=[common])
-    tu.add_argument('topic_id')
-    tu.add_argument('--name', default=None)
-    tu.add_argument('--description', default=None)
-    tu.add_argument('--parent-id', default=None, dest='parent_id')
-    tu.add_argument('--freshness-aging-days', type=int, default=None, dest='freshness_aging_days')
-    tu.add_argument('--freshness-stale-days', type=int, default=None, dest='freshness_stale_days')
-    tu.add_argument('--json', action='store_true', dest='json')
-    tu.set_defaults(func=cmd_topic_update)
-    td = tsub.add_parser('delete', parents=[common])
-    td.add_argument('topic_id')
-    td.add_argument('--cascade', action='store_true', default=False)
-    td.add_argument('--json', action='store_true', dest='json')
-    td.set_defaults(func=cmd_topic_delete)
-
-    p = sub.add_parser('trade', help='Trading Knowledge Pack: thesis, trade journal, review', parents=[common])
-    trsub = p.add_subparsers(dest='subcommand', required=True)
-    tt = trsub.add_parser('thesis', parents=[common], help='record why a symbol matters + invalidation')
-    tt.add_argument('--project', required=True)
-    tt.add_argument('--agent', help="agent id (default: the store's agent)")
-    tt.add_argument('symbol')
-    tt.add_argument('thesis')
-    tt.add_argument('--invalidation', default=None)
-    tt.add_argument('--entry', default=None)
-    tt.add_argument('--risk', default=None)
-    tt.add_argument('--json', action='store_true', dest='json')
-    tt.set_defaults(func=cmd_trade_thesis)
-    tr = trsub.add_parser('record', parents=[common], help='record an executed trade')
-    tr.add_argument('--project', required=True)
-    tr.add_argument('--agent', help="agent id (default: the store's agent)")
-    tr.add_argument('symbol')
-    tr.add_argument('side', choices=['buy', 'sell'])
-    tr.add_argument('entry')
-    tr.add_argument('--exit-price', default=None, dest='exit_price')
-    tr.add_argument('--size', default=None)
-    tr.add_argument('--note', default=None)
-    tr.add_argument('--json', action='store_true', dest='json')
-    tr.set_defaults(func=cmd_trade_record)
-    tv = trsub.add_parser('review', parents=[common], help='record the post-trade lesson')
-    tv.add_argument('--project', required=True)
-    tv.add_argument('--agent', help="agent id (default: the store's agent)")
-    tv.add_argument('trade_memory_id')
-    tv.add_argument('symbol')
-    tv.add_argument('lesson')
-    tv.add_argument('--outcome', default=None)
-    tv.add_argument('--json', action='store_true', dest='json')
-    tv.set_defaults(func=cmd_trade_review)
 
     p = sub.add_parser('tripwire', help='tripwire registry: trap recurring failure loops', parents=[common])
     twsub = p.add_subparsers(dest='subcommand', required=True)

@@ -188,54 +188,6 @@ def _insert_memory_rows(conn, project_id, agent_id, content, scope, memory_type,
 
 
 
-def store_triples(conn, memory_id: str, version_id: str, triples: list | None) -> int:
-    """Store entity-relation knowledge triples bound to a memory version."""
-    if not triples or not store._table_exists(conn, 'memory_triple'):
-        return 0
-    import uuid
-    inserted = 0
-    for triple in triples:
-        if len(triple) == 3:
-            s, p, o = str(triple[0]).strip(), str(triple[1]).strip(), str(triple[2]).strip()
-            if s and p and o:
-                t_id = f"trip_{uuid.uuid4().hex[:12]}"
-                conn.execute(
-                    "INSERT INTO memory_triple(id, memory_id, version_id, subject, predicate, object) VALUES (?, ?, ?, ?, ?, ?)",
-                    (t_id, memory_id, version_id, s, p, o)
-                )
-                inserted += 1
-    return inserted
-
-
-def store_topics(conn, memory_id: str, version_id: str | None, topics: list | None,
-                 replace: bool = False) -> int:
-    """Attach optional knowledge topics to a memory (many-to-many).
-
-    Returns count attached. Topics are global slugs; ancestors are auto-created.
-    Passing None/[] leaves the memory without topics (optional by design).
-    With replace=True, the previous topic set is removed first so deleting a
-    topic from a vault frontmatter actually unlinks it.
-    """
-    if not topics or not store._table_exists(conn, 'memory_topic'):
-        if replace and store._table_exists(conn, 'memory_topic'):
-            conn.execute("DELETE FROM memory_topic WHERE memory_id = ?", (memory_id,))
-        return 0
-    from .topic import ensure_topic_chain
-    if replace:
-        conn.execute("DELETE FROM memory_topic WHERE memory_id = ?", (memory_id,))
-    attached = 0
-    for topic in topics:
-        slug = ensure_topic_chain(conn, topic)
-        if not slug:
-            continue
-        conn.execute(
-            "INSERT OR IGNORE INTO memory_topic (memory_id, topic_id) VALUES (?, ?)",
-            (memory_id, slug),
-        )
-        attached += 1
-    return attached
-
-
 def create_memory(conn, project_id, agent_id, content, scope='private',
                   memory_type='fact', lifecycle='candidate', idempotency_key=None,
                   reason=None, scope_detail=None, source_file=None,
@@ -298,10 +250,6 @@ def create_memory(conn, project_id, agent_id, content, scope='private',
             prepared['source_file'], when_to_use=clean_when,
             memory_id=memory_id
         )
-        if triples:
-            store_triples(conn, mem_id, ver_id, triples)
-        if topics:
-            store_topics(conn, mem_id, ver_id, topics)
         _audit(conn, 'create', agent_id, mem_id, project_id,
                {'memory_id': mem_id, 'version_id': ver_id,
                 'scope': scope, 'content': content,
@@ -440,8 +388,6 @@ def supersede(conn, memory_id, agent_id, new_content, reason=None, write_key=Non
         new_ver, now = _close_and_insert_version(
             conn, memory_id, agent_id, new_content, reason, old_ver, new_fp,
             source_hash, source_commit, source_file, when_to_use=effective_when)
-        if triples:
-            store_triples(conn, memory_id, new_ver, triples)
         if topics is not None:
             # Explicit topic list replaces the previous set; None leaves it alone.
             conn.execute("DELETE FROM memory_topic WHERE memory_id = ?", (memory_id,))

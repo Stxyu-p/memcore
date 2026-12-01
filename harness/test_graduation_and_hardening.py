@@ -17,13 +17,11 @@ from memcore import (
     __main__ as cli,
     compaction,
     core,
-    decision,
     export_project,
     graduation,
     mcp_server,
     sleep,
     store,
-    topic,
     tripwire,
     vault,
 )
@@ -86,7 +84,7 @@ class GraduationAndHardeningTests(unittest.TestCase):
         draft = graduation.draft_graduation_candidate(self.conn, mid1, project_id=self.pid)
         self.assertEqual(draft["schema"], "skill-proof.candidate.v1")
         self.assertEqual(draft["source_tool"], "memcore")
-        self.assertEqual(draft["category"], "sqlite")
+        self.assertEqual(draft["category"], "lesson")
         self.assertEqual(draft["verification_cmd"], "PRAGMA integrity_check")
         self.assertTrue(any("Never bump MIGRATIONS" in p for p in draft["pitfalls"]))
         self.assertIn(mid1, draft["evidence_refs"])
@@ -154,27 +152,6 @@ class GraduationAndHardeningTests(unittest.TestCase):
         demoted = core._demote_numeric_mismatch("service port 8080", [row_tuple])
         self.assertEqual(demoted, [])
 
-    def test_decision_privacy_and_fts_punctuation_safety(self):
-        d_priv = decision.create_decision(
-            self.conn, self.pid, self.aid1,
-            "Private confidential-secret: (v1)", "Private rationale for alice",
-            scope="private",
-        )
-        d_pub = decision.create_decision(
-            self.conn, self.pid, self.aid1,
-            "Shared architecture-decision: phase-3", "Public rationale",
-            scope="project",
-        )
-        self.assertIsNone(decision.get_decision(self.conn, d_priv, self.aid2))
-        self.assertIsNotNone(decision.get_decision(self.conn, d_priv, self.aid1))
-        bob_hits = decision.recall_decisions(self.conn, self.pid, self.aid2, query="confidential-secret: (v1)*")
-        self.assertEqual(bob_hits, [])
-        pub_hits = decision.recall_decisions(self.conn, self.pid, self.aid2, query="architecture-decision: phase-3")
-        self.assertEqual(len(pub_hits), 1)
-        self.assertEqual(pub_hits[0]["id"], d_pub)
-        with self.assertRaises(core.PermissionDenied):
-            decision.supersede_decision(self.conn, d_priv, self.aid2, "Hijack", "No")
-
     def test_sleep_skips_pinned_and_other_private_and_closes_valid_until(self):
         m_pin, _ = core.create_memory(self.conn, self.pid, self.aid1, "TopicAlpha: first rule pinned", scope="project", lifecycle="accepted")
         with store.write_tx(self.conn):
@@ -195,7 +172,7 @@ class GraduationAndHardeningTests(unittest.TestCase):
         self.assertIsNotNone(vu1)
         self.assertIsNotNone(vu2)
 
-    def test_export_seal_vault_scope_compaction_and_topic_rowcount(self):
+    def test_export_seal_vault_scope_and_compaction(self):
         # 1. Missing seal must fail import
         bad_snap = self.root / "unsealed.jsonl"
         bad_snap.write_text(json.dumps({"type": "header", "version": 1}) + "\n", encoding="utf-8")
@@ -228,12 +205,6 @@ class GraduationAndHardeningTests(unittest.TestCase):
         self.assertEqual(comp["compacted_count"], 1)
         vu = self.conn.execute("SELECT valid_until FROM memory_version WHERE id=?", (v_old,)).fetchone()[0]
         self.assertTrue(vu.endswith("Z") and "T" in vu)
-
-        # 5. Topic delete returns exact rowcount (not cumulative total_changes)
-        topic.create_topic(self.conn, "temp-topic")
-        dres = topic.delete_topic(self.conn, "temp-topic")
-        self.assertEqual(dres["deleted"], 1)
-        self.assertEqual(dres["memories_unlinked"], 0)
 
     def test_mcp_new_tools_readonly_client_and_tripwire_project_id(self):
         mid, _ = core.create_memory(

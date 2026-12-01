@@ -128,15 +128,6 @@ TOOLS = [
                     "items": {"type": "string"},
                     "description": "Optional knowledge topic slugs (e.g. ['trading/strategies']); ancestors auto-created",
                 },
-                "topic_mode": {
-                    "type": "string",
-                    "enum": ["off", "suggest", "auto"],
-                    "description": (
-                        "What to do when no topics are given: 'suggest' (default) ranks existing "
-                        "topics by lexical coverage and returns them in suggested_topics; 'auto' "
-                        "attaches the best match; 'off' skips the check. Never invents a new slug."
-                    ),
-                },
             },
             "required": ["content"],
             "additionalProperties": False,
@@ -365,34 +356,7 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
-    {
-        "name": "memory_triple_query",
-        "description": (
-            "Query governed knowledge triples (subject-predicate-object) bound to canonical memories. "
-            "Filters by subject/predicate/object and active_only (default true keeps triples of accepted, non-superseded memories)."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "subject": {"type": "string", "description": "Optional subject (entity) to match exactly"},
-                "predicate": {"type": "string", "description": "Optional predicate (relation) to match exactly"},
-                "object": {"type": "string", "description": "Optional object value to match exactly"},
-                "scope": {
-                    "type": "string",
-                    "enum": ["project", "private"],
-                    "description": "Visibility scope filter. Default project; private returns only rows owned by the calling agent.",
-                },
-                "active_only": {
-                    "type": "boolean",
-                    "description": "Only triples whose parent memory is accepted & current (default: true)",
-                },
-                "limit": {"type": "integer", "description": "Maximum results to return (default: 50)"},
-                "project": {"type": "string", "description": f"Project namespace (default: {DEFAULT_PROJECT})"},
-            },
-            "additionalProperties": False,
-        },
-    },
-    {
+{
         "name": "memory_status",
         "description": "Inspect MemCore SQLite WAL database health, active projects, and governed memory counts.",
         "inputSchema": {
@@ -431,125 +395,7 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
-    {
-        "name": "topic_create",
-        "description": "Create a global knowledge topic (slug path like 'trading/strategies'); ancestors auto-created.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "topic_id": {"type": "string", "description": "Slug path, e.g. 'trading/strategies'"},
-                "name": {"type": "string", "description": "Display name (default: derived from last slug segment)"},
-                "description": {"type": "string", "description": "Optional description"},
-            },
-            "required": ["topic_id"],
-            "additionalProperties": False,
-        },
-    },
-    {
-        "name": "topic_list",
-        "description": "List the global knowledge topic catalog (optionally by direct parent).",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "parent_id": {"type": "string", "description": "Optional parent slug to list direct children"},
-            },
-            "additionalProperties": False,
-        },
-    },
-    {
-        "name": "topic_show",
-        "description": "Fetch one knowledge topic by slug.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "topic_id": {"type": "string", "description": "Topic slug to fetch"},
-            },
-            "required": ["topic_id"],
-            "additionalProperties": False,
-        },
-    },
-    {
-        "name": "topic_update",
-        "description": "Update topic metadata (name/description/parent/freshness).",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "topic_id": {"type": "string", "description": "Topic slug to update"},
-                "name": {"type": "string", "description": "New display name"},
-                "description": {"type": "string", "description": "New description"},
-                "parent_id": {"type": "string", "description": "New parent slug ('' clears to root)"},
-                "freshness_aging_days": {"type": "integer", "description": "Override aging threshold"},
-                "freshness_stale_days": {"type": "integer", "description": "Override stale threshold"},
-            },
-            "required": ["topic_id"],
-            "additionalProperties": False,
-        },
-    },
-    {
-        "name": "topic_delete",
-        "description": "Delete a topic. Refuses when it has children/linked memories unless cascade=true.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "topic_id": {"type": "string", "description": "Topic slug to delete"},
-                "cascade": {"type": "boolean", "description": "Delete children and unlink memories (default: false)"},
-            },
-            "required": ["topic_id"],
-            "additionalProperties": False,
-        },
-    },
-    {
-        "name": "trading_thesis",
-        "description": "Record a trading thesis (why a symbol matters + what invalidates it) as governed memory with topic and triples.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "symbol": {"type": "string", "description": "Ticker/asset symbol"},
-                "thesis": {"type": "string", "description": "The claim: why this symbol is interesting"},
-                "invalidation": {"type": "string", "description": "Condition that voids the thesis"},
-                "entry": {"type": "string", "description": "Optional entry conditions"},
-                "risk": {"type": "string", "description": "Optional risk limit"},
-                "project": {"type": "string", "description": f"Project namespace (default: {DEFAULT_PROJECT})"},
-            },
-            "required": ["symbol", "thesis"],
-            "additionalProperties": False,
-        },
-    },
-    {
-        "name": "trading_trade",
-        "description": "Record an executed trade (symbol, side, entry, optional exit/size) into the trading journal.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "symbol": {"type": "string", "description": "Ticker/asset symbol"},
-                "side": {"type": "string", "enum": ["buy", "sell"], "description": "Trade direction"},
-                "entry": {"type": "string", "description": "Entry price"},
-                "exit_price": {"type": "string", "description": "Optional exit price"},
-                "size": {"type": "string", "description": "Optional position size"},
-                "note": {"type": "string", "description": "Optional free-form note"},
-                "project": {"type": "string", "description": f"Project namespace (default: {DEFAULT_PROJECT})"},
-            },
-            "required": ["symbol", "side", "entry"],
-            "additionalProperties": False,
-        },
-    },
-    {
-        "name": "trading_review",
-        "description": "Record the post-trade lesson and link it back to the trade memory it came from.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "trade_memory_id": {"type": "string", "description": "Memory id of the trade being reviewed"},
-                "symbol": {"type": "string", "description": "Ticker/asset symbol"},
-                "lesson": {"type": "string", "description": "What was learned"},
-                "outcome": {"type": "string", "description": "Optional realized outcome"},
-                "project": {"type": "string", "description": f"Project namespace (default: {DEFAULT_PROJECT})"},
-            },
-            "required": ["trade_memory_id", "symbol", "lesson"],
-            "additionalProperties": False,
-        },
-    },
-    {
+{
         "name": "memory_doctor",
         "description": "Run standalone storage, FTS5, governance, provenance, backup, and journal diagnostics.",
         "inputSchema": {
@@ -671,10 +517,7 @@ TOOLS = [
 #: Code and tables stay — only the advertised surface shrinks.
 #: MEMCORE_MCP_SURFACE=full restores the complete list.
 _DORMANT_TOOLS = frozenset({
-    'topic_create', 'topic_list', 'topic_show', 'topic_update', 'topic_delete',
-    'memory_triple_query',
     'memory_tripwire_check', 'memory_tripwire_arm', 'memory_tripwire_disarm',
-    'trading_thesis', 'trading_trade', 'trading_review',
 })
 
 
@@ -794,23 +637,7 @@ def _tool_remember(args: dict[str, Any]) -> dict[str, Any]:
     source_commit = args.get("source_commit")
     when_to_use = args.get("when_to_use")
     auto_source_file = bool(args.get("auto_source_file", True))
-    topics = args.get("topics")
-    if topics is not None:
-        if isinstance(topics, str):
-            topics = [t.strip() for t in topics.split(",") if t.strip()]
-        elif isinstance(topics, list):
-            topics = [str(t).strip() for t in topics if str(t).strip()]
-        else:
-            raise ValueError("topics must be a list or comma-separated string")
-    topic_mode = str(args.get("topic_mode") or "suggest").strip().lower()
-    if topic_mode not in ("off", "suggest", "auto"):
-        raise ValueError("topic_mode must be off, suggest or auto")
     with _client(args) as mc:
-        suggested: list[dict[str, Any]] = []
-        if not topics and topic_mode != "off":
-            suggested = mc.suggest_topics(content)
-            if topic_mode == "auto" and suggested:
-                topics = [suggested[0]["topic_id"]]
         try:
             mid = mc.remember(
                 content.strip(),
@@ -820,7 +647,6 @@ def _tool_remember(args: dict[str, Any]) -> dict[str, Any]:
                 source_commit=source_commit,
                 when_to_use=when_to_use,
                 auto_source_file=auto_source_file,
-                topics=topics,
             )
         except ContradictionHold as ch:
 
@@ -880,9 +706,6 @@ def _tool_search(args: dict[str, Any]) -> dict[str, Any]:
     as_of = args.get("as_of")
     changed_since = args.get("changed_since")
     max_tokens = args.get("max_tokens")
-    topics = args.get("topics")
-    if topics is not None:
-        topics = [str(t).strip() for t in (topics if isinstance(topics, list) else [topics]) if str(t).strip()]
     with _client(args) as mc:
         hits = mc.search(
             query.strip(),
@@ -893,7 +716,6 @@ def _tool_search(args: dict[str, Any]) -> dict[str, Any]:
             as_of=as_of,
             changed_since=changed_since,
             max_tokens=max_tokens,
-            topics=topics,
         )
         return {
             "success": True,
@@ -910,9 +732,6 @@ def _tool_list(args: dict[str, Any]) -> dict[str, Any]:
     limit = max(1, min(100, int(args.get("limit") or 20)))
     offset = max(0, int(args.get("offset") or 0))
     include_content = bool(args.get("include_content", False))
-    topics = args.get("topics")
-    if topics is not None:
-        topics = [str(t).strip() for t in (topics if isinstance(topics, list) else [topics]) if str(t).strip()]
     with _client(args, readonly=True) as mc:
         assert mc.conn is not None
         rows = core.list_memories(
@@ -1101,37 +920,6 @@ def _tool_review_decide(args: dict[str, Any]) -> dict[str, Any]:
         return {"success": True, **result}
 
 
-def _tool_triple_query(args: dict[str, Any]) -> dict[str, Any]:
-    limit = max(1, min(100, int(args.get("limit") or 50)))
-    raw_active = args.get("active_only", True)
-    if isinstance(raw_active, str):
-        active_only = raw_active.strip().lower() not in ("", "0", "false", "no")
-    else:
-        active_only = bool(raw_active)
-    scope = args.get("scope") or "project"
-    if scope not in ("project", "private"):
-        raise ValueError("scope must be 'project' or 'private'")
-    with _client(args, readonly=True) as mc:
-        assert mc.conn is not None
-        hits = core.query_triples(
-            mc.conn, mc.project,
-            subject=args.get("subject"),
-            predicate=args.get("predicate"),
-            object_=args.get("object"),
-            active_only=active_only,
-            scope=scope,
-            agent_id=mc.agent if scope == "private" else None,
-        )
-        return {
-            "success": True,
-            "project": mc.project,
-            "agent": mc.agent,
-            "scope": scope or "project",
-            "count": len(hits[:limit]),
-            "results": hits[:limit],
-        }
-
-
 def _tool_status(args: dict[str, Any]) -> dict[str, Any]:
     with _client(args, readonly=True) as mc:
         assert mc.conn is not None
@@ -1193,105 +981,6 @@ def _tool_tripwire_check(args: dict[str, Any]) -> dict[str, Any]:
             include_disarmed=False,
         )
         return {"success": True, "project": mc.project, "count": len(tw), "tripwires": tw}
-
-
-def _tool_topic_create(args: dict[str, Any]) -> dict[str, Any]:
-    topic_id = str(args.get("topic_id") or "").strip()
-    if not topic_id:
-        raise ValueError("topic_id is required")
-    with _client(args) as mc:
-        topic = mc.topic_create(
-            topic_id,
-            name=args.get("name"),
-            description=args.get("description"),
-        )
-        return {"success": True, "topic": topic}
-
-
-def _tool_topic_list(args: dict[str, Any]) -> dict[str, Any]:
-    with _client(args, readonly=True) as mc:
-        topics = mc.topic_list(parent_id=args.get("parent_id"))
-        return {"success": True, "count": len(topics), "topics": topics}
-
-
-def _tool_topic_show(args: dict[str, Any]) -> dict[str, Any]:
-    topic_id = str(args.get("topic_id") or "").strip()
-    if not topic_id:
-        raise ValueError("topic_id is required")
-    with _client(args, readonly=True) as mc:
-        topic = mc.topic_get(topic_id)
-        if topic is None:
-            return {"success": True, "found": False, "topic": None}
-        return {"success": True, "found": True, "topic": topic}
-
-
-def _tool_topic_update(args: dict[str, Any]) -> dict[str, Any]:
-    topic_id = str(args.get("topic_id") or "").strip()
-    if not topic_id:
-        raise ValueError("topic_id is required")
-    kwargs = {k: args[k] for k in ("name", "description", "parent_id",
-                                   "freshness_aging_days", "freshness_stale_days") if k in args}
-    with _client(args) as mc:
-        topic = mc.topic_update(topic_id, **kwargs)
-        return {"success": True, "topic": topic}
-
-
-def _tool_topic_delete(args: dict[str, Any]) -> dict[str, Any]:
-    topic_id = str(args.get("topic_id") or "").strip()
-    if not topic_id:
-        raise ValueError("topic_id is required")
-    cascade = bool(args.get("cascade", False))
-    with _client(args) as mc:
-        res = mc.topic_delete(topic_id, cascade=cascade)
-        return {"success": True, **res}
-
-
-def _tool_trading_thesis(args: dict[str, Any]) -> dict[str, Any]:
-    with _client(args) as mc:
-        assert mc.conn is not None
-        core.ensure_trading_topics(mc.conn)
-        res = core.record_thesis(
-            mc.conn, mc.project, mc.agent,
-            symbol=str(args.get("symbol") or ""),
-            thesis=str(args.get("thesis") or ""),
-            invalidation=args.get("invalidation"),
-            entry=args.get("entry"),
-            risk=args.get("risk"),
-        )
-        mc.conn.commit()
-        return {"success": True, **res, "project": mc.project}
-
-
-def _tool_trading_trade(args: dict[str, Any]) -> dict[str, Any]:
-    with _client(args) as mc:
-        assert mc.conn is not None
-        core.ensure_trading_topics(mc.conn)
-        res = core.record_trade(
-            mc.conn, mc.project, mc.agent,
-            symbol=str(args.get("symbol") or ""),
-            side=str(args.get("side") or ""),
-            entry=str(args.get("entry") or ""),
-            exit_price=args.get("exit_price"),
-            size=args.get("size"),
-            note=args.get("note"),
-        )
-        mc.conn.commit()
-        return {"success": True, **res, "project": mc.project}
-
-
-def _tool_trading_review(args: dict[str, Any]) -> dict[str, Any]:
-    with _client(args) as mc:
-        assert mc.conn is not None
-        core.ensure_trading_topics(mc.conn)
-        res = core.review_trade(
-            mc.conn, mc.project, mc.agent,
-            trade_memory_id=str(args.get("trade_memory_id") or ""),
-            symbol=str(args.get("symbol") or ""),
-            lesson=str(args.get("lesson") or ""),
-            outcome=args.get("outcome"),
-        )
-        mc.conn.commit()
-        return {"success": True, **res, "project": mc.project}
 
 
 def _tool_doctor(args: dict[str, Any]) -> dict[str, Any]:
@@ -1453,7 +1142,6 @@ _HANDLERS = {
     "memory_feedback": _tool_feedback,
     "memory_review_queue": _tool_review_queue,
     "memory_review_decide": _tool_review_decide,
-    "memory_triple_query": _tool_triple_query,
     "memory_status": _tool_status,
     "memory_gotchas": _tool_gotchas,
     "memory_tripwire_check": _tool_tripwire_check,
@@ -1465,14 +1153,6 @@ _HANDLERS = {
     "memory_tripwire_disarm": _tool_tripwire_disarm,
     "memory_graduation_candidates": _tool_graduation_candidates,
     "memory_graduate": _tool_graduate,
-    "topic_create": _tool_topic_create,
-    "topic_list": _tool_topic_list,
-    "topic_show": _tool_topic_show,
-    "topic_update": _tool_topic_update,
-    "topic_delete": _tool_topic_delete,
-    "trading_thesis": _tool_trading_thesis,
-    "trading_trade": _tool_trading_trade,
-    "trading_review": _tool_trading_review,
 }
 
 

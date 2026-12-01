@@ -35,19 +35,10 @@ def cmd_gotchas(args):
             return
 
         if res["total_count"] == 0:
-            print(f"no recorded gotchas or tripwires for {res['file_path']}")
+            print(f"no recorded gotchas for {res['file_path']}")
             return
 
         print(f"⚡ Hazards & Invariants for {res['file_path']} ({res['total_count']}):\n")
-
-        if res["tripwires"]:
-            print(f"[TRIPWIRES ({len(res['tripwires'])})]")
-            for tw in res["tripwires"]:
-                print(f"  • [{tw['id']}] [{tw['kind']}] Hazard: {tw['error_pattern']}")
-                print(f"    Failed fix: {tw['failed_action']}")
-                if tw["root_cause"]:
-                    print(f"    Root cause: {tw['root_cause']}")
-            print()
 
         if res["memories"]:
             print(f"[ANCHORED MEMORIES ({len(res['memories'])})]")

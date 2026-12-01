@@ -22,7 +22,6 @@ from memcore import (
     mcp_server,
     sleep,
     store,
-    tripwire,
     vault,
 )
 
@@ -205,77 +204,6 @@ class GraduationAndHardeningTests(unittest.TestCase):
         self.assertEqual(comp["compacted_count"], 1)
         vu = self.conn.execute("SELECT valid_until FROM memory_version WHERE id=?", (v_old,)).fetchone()[0]
         self.assertTrue(vu.endswith("Z") and "T" in vu)
-
-    def test_mcp_new_tools_readonly_client_and_tripwire_project_id(self):
-        mid, _ = core.create_memory(
-            self.conn, self.pid, self.aid1,
-            "Deploy step:\n1. Run `memcore doctor --json` cleanly.",
-            scope="project", memory_type="lesson", lifecycle="accepted",
-        )
-        with store.write_tx(self.conn):
-            self.conn.execute("UPDATE memory SET recall_count = 6 WHERE id = ?", (mid,))
-        store.backup_store(self.db_path)
-
-        with mock.patch.dict(
-            os.environ,
-            {
-                "MEMCORE_DB_PATH": self.db_path,
-                "MEMCORE_PROJECT": "default",
-                "MEMCORE_AGENT": "alice",
-                "HERMES_HOME": str(self.root / "no-hermes"),
-                # Tripwire tools ship dormant in the minimal surface; this test
-                # exercises them, so it asks for the full list explicitly.
-                "MEMCORE_MCP_SURFACE": "full",
-            },
-            clear=False,
-        ):
-            os.environ.pop("MEMCORE_HERMES_PLUGIN_DIR", None)
-            # Arm tripwire via MCP and verify memory_tripwire_check resolves name 'default' -> 'proj-test'
-            arm_res = mcp_server.handle({
-                "method": "tools/call",
-                "params": {
-                    "name": "memory_tripwire_arm",
-                    "arguments": {
-                        "error_pattern": "Database is locked",
-                        "failed_action": "Skip BEGIN IMMEDIATE",
-                        "project": "default",
-                    },
-                },
-            })
-            self.assertFalse(arm_res["isError"])
-            chk_res = mcp_server.handle({
-                "method": "tools/call",
-                "params": {
-                    "name": "memory_tripwire_check",
-                    "arguments": {"query": "locked", "project": "default"},
-                },
-            })
-            chk_data = json.loads(chk_res["content"][0]["text"])
-            self.assertEqual(chk_data["count"], 1)
-            self.assertEqual(chk_data["project"], self.pid)
-
-            # memory_doctor via MCP (read-only client path)
-            doc_res = mcp_server.handle({
-                "method": "tools/call",
-                "params": {"name": "memory_doctor", "arguments": {"skip_binding_check": True, "project": "default"}},
-            })
-            doc_data = json.loads(doc_res["content"][0]["text"])
-            self.assertEqual(doc_data["tool"], "memcore")
-            self.assertEqual(doc_data["status"], "ok")
-
-            # memory_graduation_candidates & memory_graduate draft/dismiss
-            gc_res = mcp_server.handle({
-                "method": "tools/call",
-                "params": {"name": "memory_graduation_candidates", "arguments": {"project": "default"}},
-            })
-            gc_data = json.loads(gc_res["content"][0]["text"])
-            self.assertEqual(gc_data["count"], 1)
-            draft_res = mcp_server.handle({
-                "method": "tools/call",
-                "params": {"name": "memory_graduate", "arguments": {"action": "draft", "memory_id": mid, "project": "default"}},
-            })
-            draft_data = json.loads(draft_res["content"][0]["text"])
-            self.assertEqual(draft_data["candidate"]["schema"], "skill-proof.candidate.v1")
 
     def test_cli_support_no_circular_import(self):
         repo_root = str(pathlib.Path(__file__).resolve().parents[1])

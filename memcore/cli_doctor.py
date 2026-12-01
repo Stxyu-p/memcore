@@ -122,19 +122,16 @@ def build_doctor_envelope(report: dict, skip_binding: bool = False) -> dict:
     })
 
     # 2. fts_indexes
-    tw_fts = report.get('tripwire_fts_index') or {'available': False, 'in_sync': True}
     fts_ok = (
         report['fts_index']['in_sync']
         and report['decision_fts_index']['in_sync']
-        and tw_fts.get('in_sync', True)
     )
     checks.append({
         'id': 'fts_indexes',
         'status': 'ok' if fts_ok else 'fail',
         'detail': (
             f"memory_fts={report['fts_index']['in_sync']}, "
-            f"decision_fts={report['decision_fts_index']['in_sync']}, "
-            f"tripwire_fts={tw_fts.get('in_sync', True)}"
+            f"decision_fts={report['decision_fts_index']['in_sync']}"
         ),
         'fix_hint': 'Rebuild FTS5 index via SQLite FTS rebuild command' if not fts_ok else '',
     })
@@ -413,9 +410,6 @@ def _print_doctor_bindings(report, skip_binding):
 def _print_doctor_health(report):
     print(f"fts index: in_sync={report['fts_index']['in_sync']}")
     print(f"decision fts index: in_sync={report['decision_fts_index']['in_sync']}")
-    tw_fts = report.get('tripwire_fts_index') or {}
-    if tw_fts.get('available'):
-        print(f"tripwire fts index: in_sync={tw_fts['in_sync']}")
     prov = report['provenance']
     print(
         f"provenance: {prov['checked']} checked "
@@ -490,7 +484,6 @@ def _doctor_unhealthy(report, skip_binding=False) -> bool:
         if report['config_check'].get('errors'):
             return True
     deploy = report['plugin_deployment']
-    tw_fts = report.get('tripwire_fts_index') or {}
     red_flags = (
         report['integrity_check'] != 'ok',
         report['foreign_key_violations'] > 0,
@@ -508,7 +501,6 @@ def _doctor_unhealthy(report, skip_binding=False) -> bool:
         not report['store_parent_writable'],
         not report['fts_index']['in_sync'],
         not report['decision_fts_index']['in_sync'],
-        not tw_fts.get('in_sync', True),
         not report['backups']['recovery_ready'],
         report['provenance']['invalid'] > 0,
         report['migration_locks'] != 'none',

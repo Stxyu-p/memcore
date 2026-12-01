@@ -1,11 +1,10 @@
-"""File-anchored gotchas and hazards: aggregate active tripwires and lessons by path."""
+"""File-anchored gotchas: memories and lessons anchored to a path."""
 from __future__ import annotations
 
 import sqlite3
 from typing import Any
 
 from .recall import _is_single_source_stale, _recall_tombstone_guard
-from .tripwire import check_tripwires
 from .write_support import MemCoreError
 
 
@@ -24,21 +23,12 @@ def get_file_gotchas(
     *,
     limit: int = 20,
 ) -> dict[str, Any]:
-    """Retrieve active tripwires and memories anchored to file_path."""
+    """Retrieve memories anchored to file_path."""
     if not file_path or not str(file_path).strip():
         raise MemCoreError("file_path is required")
 
     norm_path, file_name = _normalize_path(file_path)
     limit = max(1, min(int(limit), 100))
-
-    # 1. Active tripwires for this file
-    tripwires = check_tripwires(
-        conn,
-        project_id=project_id,
-        file_path=norm_path,
-        limit=limit,
-        include_disarmed=False,
-    )
 
     # 2. File-anchored memories (normalize Windows backslashes in SQL)
     tomb_guard = _recall_tombstone_guard("m")
@@ -93,7 +83,6 @@ def get_file_gotchas(
 
     return {
         "file_path": norm_path,
-        "tripwires": tripwires,
         "memories": memories,
-        "total_count": len(tripwires) + len(memories),
+        "total_count": len(memories),
     }

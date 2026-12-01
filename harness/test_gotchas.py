@@ -3,7 +3,7 @@
 import sqlite3
 import unittest
 
-from memcore import gotchas, store, tripwire
+from memcore import gotchas, store
 from memcore.write_support import MemCoreError
 
 
@@ -26,45 +26,6 @@ class TestGotchas(unittest.TestCase):
 
     def tearDown(self):
         self.conn.close()
-
-    def test_get_file_gotchas_tripwires_and_memories(self):
-        # 1. Arm a tripwire anchored to src/engine.py
-        tw_id = tripwire.arm_tripwire(
-            self.conn,
-            project_id="proj-1",
-            agent_id="agent-1",
-            error_pattern="AssertionError in window budget",
-            failed_action="Reduced budget below minimum threshold",
-            root_cause="Budget cannot be negative",
-            file_path="src/engine.py",
-        )
-
-        # 2. Insert a memory anchored to src/engine.py
-        self.conn.execute(
-            """
-            INSERT INTO memory (id, project_id, owner_agent_id, scope, type, lifecycle, verification, current_version_id, claim_fingerprint)
-            VALUES ('mem-1', 'proj-1', 'agent-1', 'project', 'lesson', 'accepted', 'runtime_verified', 'ver-1', 'fp-1')
-            """
-        )
-        self.conn.execute(
-            """
-            INSERT INTO memory_version (id, memory_id, content, created_by_agent_id, source_file)
-            VALUES ('ver-1', 'mem-1', 'Always ensure budget >= 20 lines', 'agent-1', 'src/engine.py')
-            """
-        )
-        self.conn.commit()
-
-        # Query by exact path
-        res = gotchas.get_file_gotchas(self.conn, project_id="proj-1", agent_id="agent-1", file_path="src/engine.py")
-        self.assertEqual(res["total_count"], 2)
-        self.assertEqual(len(res["tripwires"]), 1)
-        self.assertEqual(res["tripwires"][0]["id"], tw_id)
-        self.assertEqual(len(res["memories"]), 1)
-        self.assertEqual(res["memories"][0]["id"], "mem-1")
-
-        # Query by filename suffix (engine.py)
-        res_suffix = gotchas.get_file_gotchas(self.conn, project_id="proj-1", agent_id="agent-1", file_path="engine.py")
-        self.assertEqual(res_suffix["total_count"], 2)
 
     def test_file_gotchas_include_only_requesting_agents_private_memories(self):
         records = (
@@ -97,26 +58,6 @@ class TestGotchas(unittest.TestCase):
             )
             self.assertEqual({m["id"] for m in result["memories"]}, visible_ids)
             self.assertNotIn(hidden_content, {m["content"] for m in result["memories"]})
-
-    def test_disarmed_tripwire_omitted(self):
-        tw_id = tripwire.arm_tripwire(
-            self.conn,
-            project_id="proj-1",
-            agent_id="agent-1",
-            error_pattern="syntax error",
-            failed_action="bad syntax",
-            file_path="src/utils.py",
-        )
-        tripwire.disarm_tripwire(
-            self.conn,
-            project_id="proj-1",
-            agent_id="agent-1",
-            tripwire_id=tw_id,
-            reason="fixed",
-        )
-
-        res = gotchas.get_file_gotchas(self.conn, project_id="proj-1", agent_id="agent-1", file_path="src/utils.py")
-        self.assertEqual(res["total_count"], 0)
 
     def test_empty_file_path_raises(self):
         with self.assertRaises(MemCoreError):

@@ -30,11 +30,11 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 try:
-    from . import cli_doctor, core, gotchas, graduation, ingest, progressive, store, tripwire
+    from . import cli_doctor, core, gotchas, graduation, ingest, progressive, store
     from .client import MemCore
     from .write_support import ContradictionHold, __version__ as _PKG_VERSION
 except ImportError:
-    from memcore import cli_doctor, core, gotchas, graduation, ingest, progressive, store, tripwire  # type: ignore
+    from memcore import cli_doctor, core, gotchas, graduation, ingest, progressive, store  # type: ignore
     from memcore.client import MemCore  # type: ignore
     from memcore.write_support import ContradictionHold, __version__ as _PKG_VERSION  # type: ignore
 
@@ -369,7 +369,7 @@ TOOLS = [
     },
     {
         "name": "memory_gotchas",
-        "description": "Inspect active tripwires and anchored lessons/invariants for a specific source file before editing.",
+        "description": "Inspect the lessons and invariants anchored to a specific source file before editing.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -378,20 +378,6 @@ TOOLS = [
                 "limit": {"type": "integer", "description": "Max items to return (default: 20)"},
             },
             "required": ["file_path"],
-            "additionalProperties": False,
-        },
-    },
-    {
-        "name": "memory_tripwire_check",
-        "description": "Check active anti-loop tripwires across the project, optionally filtered by error query or file.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "query": {"type": "string", "description": "Error pattern or keyword to query"},
-                "file_path": {"type": "string", "description": "Filter by affected file path"},
-                "project": {"type": "string", "description": f"Project namespace (default: {DEFAULT_PROJECT})"},
-                "limit": {"type": "integer", "description": "Max tripwires to return (default: 20)"},
-            },
             "additionalProperties": False,
         },
     },
@@ -445,38 +431,7 @@ TOOLS = [
             "additionalProperties": False,
         },
     },
-    {
-        "name": "memory_tripwire_arm",
-        "description": "Arm a tripwire hazard trap against a recurring error pattern or failed action.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "error_pattern": {"type": "string", "description": "Normalized error substring or signature"},
-                "failed_action": {"type": "string", "description": "Action/command to avoid repeating"},
-                "root_cause": {"type": "string", "description": "Verified root cause if known"},
-                "file_path": {"type": "string", "description": "Affected file path"},
-                "kind": {"type": "string", "enum": ["break_loop", "architectural"]},
-                "project": {"type": "string", "description": f"Project namespace (default: {DEFAULT_PROJECT})"},
-            },
-            "required": ["error_pattern", "failed_action"],
-            "additionalProperties": False,
-        },
-    },
-    {
-        "name": "memory_tripwire_disarm",
-        "description": "Disarm a previously armed tripwire once the root hazard is resolved.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "tripwire_id": {"type": "string", "description": "Tripwire id (tw-*)"},
-                "reason": {"type": "string", "description": "Why the hazard is resolved"},
-                "project": {"type": "string", "description": f"Project namespace (default: {DEFAULT_PROJECT})"},
-            },
-            "required": ["tripwire_id", "reason"],
-            "additionalProperties": False,
-        },
-    },
-    {
+{
         "name": "memory_graduation_candidates",
         "description": "List unhandled high-recall project memories eligible to graduate into reusable skills.",
         "inputSchema": {
@@ -511,31 +466,6 @@ TOOLS = [
     },
 ]
 
-#: Tools for domains no store has actually used yet — knowledge topics,
-#: triples, tripwires and the trading pack. Advertising them makes every agent
-#: read a schema for a feature that returns nothing.
-#: Code and tables stay — only the advertised surface shrinks.
-#: MEMCORE_MCP_SURFACE=full restores the complete list.
-_DORMANT_TOOLS = frozenset({
-    'memory_tripwire_check', 'memory_tripwire_arm', 'memory_tripwire_disarm',
-})
-
-
-def _surface_mode() -> str:
-    """'minimal' (default) hides dormant tools; 'full' advertises everything."""
-    return (os.environ.get('MEMCORE_MCP_SURFACE') or 'minimal').strip().lower()
-
-
-def visible_tools():
-    """The tool list this process advertises (surface mode applied)."""
-    if _surface_mode() == 'full':
-        return TOOLS
-    return [t for t in TOOLS if t.get('name') not in _DORMANT_TOOLS]
-
-
-def _surface_error(name: str) -> str:
-    return (f"tool {name} is dormant in the minimal surface "
-            f"(0 rows in every real store); set MEMCORE_MCP_SURFACE=full to enable")
 
 
 class MethodNotFound(Exception):
@@ -966,23 +896,6 @@ def _tool_gotchas(args: dict[str, Any]) -> dict[str, Any]:
         return {"success": True, **res}
 
 
-def _tool_tripwire_check(args: dict[str, Any]) -> dict[str, Any]:
-    query = args.get("query")
-    file_path = args.get("file_path")
-    limit = int(args.get("limit") or 20)
-    with _client(args, readonly=True) as mc:
-        assert mc.conn is not None
-        tw = tripwire.check_tripwires(
-            mc.conn,
-            project_id=mc.project,
-            query=query,
-            file_path=file_path,
-            limit=limit,
-            include_disarmed=False,
-        )
-        return {"success": True, "project": mc.project, "count": len(tw), "tripwires": tw}
-
-
 def _tool_doctor(args: dict[str, Any]) -> dict[str, Any]:
     skip_binding = bool(args.get("skip_binding_check", False))
     with _client(args, readonly=True) as mc:
@@ -1030,38 +943,6 @@ def _tool_backup(args: dict[str, Any]) -> dict[str, Any]:
     with _client(args, readonly=True) as mc:
         snap = store.backup_store(mc.db_path, keep=keep)
         return {"success": True, "snapshot": str(snap)}
-
-
-def _tool_tripwire_arm(args: dict[str, Any]) -> dict[str, Any]:
-    error_pattern = str(args.get("error_pattern") or "").strip()
-    failed_action = str(args.get("failed_action") or "").strip()
-    if not error_pattern or not failed_action:
-        raise ValueError("error_pattern and failed_action are required")
-    kind = str(args.get("kind") or "break_loop").strip()
-    with _client(args) as mc:
-        assert mc.conn is not None
-        tw_id = tripwire.arm_tripwire(
-            mc.conn,
-            mc.project,
-            mc.agent,
-            error_pattern,
-            failed_action,
-            root_cause=args.get("root_cause"),
-            file_path=args.get("file_path"),
-            kind=kind,
-        )
-        return {"success": True, "project": mc.project, "tripwire_id": tw_id}
-
-
-def _tool_tripwire_disarm(args: dict[str, Any]) -> dict[str, Any]:
-    tw_id = str(args.get("tripwire_id") or "").strip()
-    reason = str(args.get("reason") or "").strip()
-    if not tw_id or not reason:
-        raise ValueError("tripwire_id and reason are required")
-    with _client(args) as mc:
-        assert mc.conn is not None
-        changed = tripwire.disarm_tripwire(mc.conn, mc.project, mc.agent, tw_id, reason)
-        return {"success": True, "tripwire_id": tw_id, "disarmed": bool(changed)}
 
 
 def _tool_graduation_candidates(args: dict[str, Any]) -> dict[str, Any]:
@@ -1144,13 +1025,10 @@ _HANDLERS = {
     "memory_review_decide": _tool_review_decide,
     "memory_status": _tool_status,
     "memory_gotchas": _tool_gotchas,
-    "memory_tripwire_check": _tool_tripwire_check,
     "memory_doctor": _tool_doctor,
     "memory_contradictions": _tool_contradictions,
     "memory_decay": _tool_decay,
     "memory_backup": _tool_backup,
-    "memory_tripwire_arm": _tool_tripwire_arm,
-    "memory_tripwire_disarm": _tool_tripwire_disarm,
     "memory_graduation_candidates": _tool_graduation_candidates,
     "memory_graduate": _tool_graduate,
 }
@@ -1171,11 +1049,9 @@ def handle(request: dict[str, Any]) -> dict[str, Any]:
     if method == "ping":
         return {}
     if method == "tools/list":
-        return {"tools": visible_tools()}
+        return {"tools": TOOLS}
     if method == "tools/call":
         name = str(parameters.get("name") or "")
-        if name in _DORMANT_TOOLS and _surface_mode() != 'full':
-            raise MethodNotFound(_surface_error(name))
         handler = _HANDLERS.get(name)
         if handler is None:
             raise MethodNotFound(f"unknown tool: {name}")

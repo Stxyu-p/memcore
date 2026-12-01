@@ -867,7 +867,7 @@ class CliListShowTests(unittest.TestCase):
     def test_pulse_reports_counts_and_last_write(self):
         text = self._run(['pulse', '--project', 'ls', '--agent', 'ls'])
         self.assertIn('memories: 1', text)
-        self.assertIn('decisions: 0', text)
+        self.assertIn('memories:', text)
         self.assertIn(self.mem_id, text)
         self.assertIn('recent writes:', text)
         self.assertIn('create', text)
@@ -959,7 +959,7 @@ class CliErrorBoundaryTests(unittest.TestCase):
 
     def test_permission_denied_is_a_message_not_a_traceback(self):
         with self.assertRaises(SystemExit) as ctx:
-            cli.main(['--db', self.db, 'decision', 'list',
+            cli.main(['--db', self.db, 'promote', 'mem-unknown',
                       '--project', 'default', '--agent', 'hermes'])
         self.assertTrue(str(ctx.exception.code).startswith('error: '), ctx.exception.code)
         self.assertIn('not a member', str(ctx.exception.code))

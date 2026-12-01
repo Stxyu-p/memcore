@@ -17,13 +17,11 @@ from memcore import (
     __main__ as cli,
     compaction,
     core,
-    decision,
     export_project,
     graduation,
     mcp_server,
     sleep,
     store,
-    topic,
     tripwire,
     vault,
 )
@@ -153,27 +151,6 @@ class GraduationAndHardeningTests(unittest.TestCase):
         # Disjoint non-year port 8080 MUST still demote port 20128
         demoted = core._demote_numeric_mismatch("service port 8080", [row_tuple])
         self.assertEqual(demoted, [])
-
-    def test_decision_privacy_and_fts_punctuation_safety(self):
-        d_priv = decision.create_decision(
-            self.conn, self.pid, self.aid1,
-            "Private confidential-secret: (v1)", "Private rationale for alice",
-            scope="private",
-        )
-        d_pub = decision.create_decision(
-            self.conn, self.pid, self.aid1,
-            "Shared architecture-decision: phase-3", "Public rationale",
-            scope="project",
-        )
-        self.assertIsNone(decision.get_decision(self.conn, d_priv, self.aid2))
-        self.assertIsNotNone(decision.get_decision(self.conn, d_priv, self.aid1))
-        bob_hits = decision.recall_decisions(self.conn, self.pid, self.aid2, query="confidential-secret: (v1)*")
-        self.assertEqual(bob_hits, [])
-        pub_hits = decision.recall_decisions(self.conn, self.pid, self.aid2, query="architecture-decision: phase-3")
-        self.assertEqual(len(pub_hits), 1)
-        self.assertEqual(pub_hits[0]["id"], d_pub)
-        with self.assertRaises(core.PermissionDenied):
-            decision.supersede_decision(self.conn, d_priv, self.aid2, "Hijack", "No")
 
     def test_sleep_skips_pinned_and_other_private_and_closes_valid_until(self):
         m_pin, _ = core.create_memory(self.conn, self.pid, self.aid1, "TopicAlpha: first rule pinned", scope="project", lifecycle="accepted")

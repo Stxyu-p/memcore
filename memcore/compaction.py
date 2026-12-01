@@ -50,14 +50,11 @@ def compact_project_memories(
 
     candidate_ids = [r[0] for r in rows]
 
-    # Partition by (topic set, scope, type): one snapshot per knowledge domain,
-    # never one snapshot spanning unrelated topics or visibility classes.
-    from .topic import topics_by_memory
-    topic_of = topics_by_memory(conn)
-
+    # Partition by (scope, type): one snapshot per visibility class and kind,
+    # never one snapshot spanning unrelated memories.
     partitions: dict[tuple, list] = {}
     for r in rows:
-        key = (topic_of.get(r[0], frozenset()), r[4], r[5])
+        key = (r[4], r[5])
         partitions.setdefault(key, []).append(r)
 
     if dry_run:

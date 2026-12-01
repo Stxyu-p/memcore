@@ -17,7 +17,7 @@ class SurfaceGateTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("MEMCORE_MCP_SURFACE", None)
             names = {t["name"] for t in mcp_server.visible_tools()}
-            self.assertNotIn("topic_list", names)
+            self.assertNotIn("memory_tripwire_arm", names)
             self.assertNotIn("memory_triple_query", names)
             self.assertNotIn("memory_tripwire_arm", names)
             self.assertNotIn("trading_thesis", names)
@@ -39,7 +39,7 @@ class SurfaceGateTest(unittest.TestCase):
             with self.assertRaises(mcp_server.MethodNotFound) as ctx:
                 mcp_server.handle({
                     "method": "tools/call",
-                    "params": {"name": "topic_list", "arguments": {}},
+                    "params": {"name": "memory_tripwire_arm", "arguments": {}},
                 })
             self.assertIn("MEMCORE_MCP_SURFACE=full", str(ctx.exception))
 
@@ -48,7 +48,7 @@ class SurfaceGateTest(unittest.TestCase):
             os.environ.pop("MEMCORE_MCP_SURFACE", None)
             listed = mcp_server.handle({"method": "tools/list"})
             names = {t["name"] for t in listed["tools"]}
-            self.assertNotIn("topic_list", names)
+            self.assertNotIn("memory_tripwire_arm", names)
 
 
 if __name__ == "__main__":

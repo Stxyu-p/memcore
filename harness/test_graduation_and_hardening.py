@@ -252,6 +252,9 @@ class GraduationAndHardeningTests(unittest.TestCase):
                 "MEMCORE_PROJECT": "default",
                 "MEMCORE_AGENT": "alice",
                 "HERMES_HOME": str(self.root / "no-hermes"),
+                # Tripwire tools ship dormant in the minimal surface; this test
+                # exercises them, so it asks for the full list explicitly.
+                "MEMCORE_MCP_SURFACE": "full",
             },
             clear=False,
         ):

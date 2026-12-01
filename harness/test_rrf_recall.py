@@ -69,6 +69,30 @@ class TestRecallTelemetry(unittest.TestCase):
                 else:
                     os.environ.pop("MEMCORE_DATA_DIR", None)
 
+    def test_telemetry_follows_the_store_file(self):
+        """A scratch store must log beside itself, never into ~/.memcore."""
+        from memcore import store
+        with tempfile.TemporaryDirectory() as tmpdir:
+            os.environ.pop("MEMCORE_DATA_DIR", None)
+            db = os.path.join(tmpdir, "scratch.db")
+            conn = store.open_store(db)
+            try:
+                _log_recall_telemetry("proj-x", "q", ["mem-1"], 1.0, conn=conn)
+                self.assertTrue(os.path.exists(os.path.join(tmpdir, "usage.jsonl")))
+            finally:
+                conn.close()
+
+    def test_in_memory_store_logs_nothing(self):
+        from memcore import store
+        with tempfile.TemporaryDirectory() as tmpdir:
+            os.environ.pop("MEMCORE_DATA_DIR", None)
+            conn = store.open_store(":memory:")
+            try:
+                _log_recall_telemetry("proj-x", "q", ["mem-1"], 1.0, conn=conn)
+                self.assertFalse(os.path.exists(os.path.join(tmpdir, "usage.jsonl")))
+            finally:
+                conn.close()
+
 
 if __name__ == "__main__":
     unittest.main()

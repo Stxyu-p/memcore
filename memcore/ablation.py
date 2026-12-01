@@ -16,6 +16,8 @@ Flags (set to '1' or 'true'):
   MEMCORE_ABLATE_DECAY            neutralize the retention term in recall
                                   ranking (fallback to CASE+bm25 ordering);
                                   unset production ranks by retention.
+  MEMCORE_ABLATE_COVERAGE         neutralize the query-coverage term in the
+                                  fused order (pure RRF ordering).
   MEMCORE_FAKE_NOW                simulated now for decay/ranking via
                                   eval_now() (FAKE_NOW else real clock).
                                   Must be the exact Date.toISOString() form
@@ -79,6 +81,7 @@ def _read_flags() -> dict:
         'alias': _is_on('MEMCORE_ABLATE_ALIAS_EXPANSION'),
         'bigram': _is_on('MEMCORE_ABLATE_THAI_BIGRAM'),
         'decay': _is_on('MEMCORE_ABLATE_DECAY'),
+        'coverage': _is_on('MEMCORE_ABLATE_COVERAGE'),
         'fake_now': _parse_fake_now(os.environ.get('MEMCORE_FAKE_NOW')),
     }
     return _CACHE
@@ -97,6 +100,11 @@ def is_thai_bigram_ablated() -> bool:
 def is_decay_ablated() -> bool:
     """True when MEMCORE_ABLATE_DECAY=1/true (retention term neutralized)."""
     return bool(_read_flags()['decay'])
+
+
+def is_coverage_ablated() -> bool:
+    """True when MEMCORE_ABLATE_COVERAGE=1/true (fused order is pure RRF)."""
+    return bool(_read_flags()['coverage'])
 
 
 def fake_now():

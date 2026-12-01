@@ -665,6 +665,35 @@ TOOLS = [
     },
 ]
 
+#: Tools for domains no store has actually used yet — knowledge topics,
+#: triples, tripwires and the trading pack. Advertising them makes every agent
+#: read a schema for a feature that returns nothing.
+#: Code and tables stay — only the advertised surface shrinks.
+#: MEMCORE_MCP_SURFACE=full restores the complete list.
+_DORMANT_TOOLS = frozenset({
+    'topic_create', 'topic_list', 'topic_show', 'topic_update', 'topic_delete',
+    'memory_triple_query',
+    'memory_tripwire_check', 'memory_tripwire_arm', 'memory_tripwire_disarm',
+    'trading_thesis', 'trading_trade', 'trading_review',
+})
+
+
+def _surface_mode() -> str:
+    """'minimal' (default) hides dormant tools; 'full' advertises everything."""
+    return (os.environ.get('MEMCORE_MCP_SURFACE') or 'minimal').strip().lower()
+
+
+def visible_tools():
+    """The tool list this process advertises (surface mode applied)."""
+    if _surface_mode() == 'full':
+        return TOOLS
+    return [t for t in TOOLS if t.get('name') not in _DORMANT_TOOLS]
+
+
+def _surface_error(name: str) -> str:
+    return (f"tool {name} is dormant in the minimal surface "
+            f"(0 rows in every real store); set MEMCORE_MCP_SURFACE=full to enable")
+
 
 class MethodNotFound(Exception):
     pass
@@ -1462,9 +1491,11 @@ def handle(request: dict[str, Any]) -> dict[str, Any]:
     if method == "ping":
         return {}
     if method == "tools/list":
-        return {"tools": TOOLS}
+        return {"tools": visible_tools()}
     if method == "tools/call":
         name = str(parameters.get("name") or "")
+        if name in _DORMANT_TOOLS and _surface_mode() != 'full':
+            raise MethodNotFound(_surface_error(name))
         handler = _HANDLERS.get(name)
         if handler is None:
             raise MethodNotFound(f"unknown tool: {name}")

@@ -7,6 +7,8 @@ and scope-enforced reads.
 from __future__ import annotations
 
 import datetime
+import math
+import os
 import sqlite3
 import warnings
 
@@ -28,6 +30,7 @@ from .recall_decay import (
 
 from .recall_lanes import (
     DISTINCT_OVERFETCH,
+    _coverage_ablated,
     _decay_ablated,
     _recall_tombstone_guard,
     _run_fts_lane,
@@ -41,6 +44,7 @@ from .recall_text import (
     _extract_non_ascii_substr_terms,
     _fts_query,
     _query_tokens,
+    _thai_bigrams,
 )
 
 from .recall_decay import (
@@ -275,16 +279,22 @@ def record_recall(conn, memory_ids) -> int:
 
 
 
-def _rrf_fuse_lanes(base_rows, exact_rows, k=60, base_weight=1.0, exact_weight=0.8):
+def _rrf_fuse_lanes(base_rows, exact_rows, k=60, base_weight=1.0, exact_weight=0.8,
+                    *, coverage=None):
     """Reciprocal Rank Fusion (RRF) for multi-lane retrieval.
 
     Combines primary FTS5 ranking and Unicode substring matching without
     ad-hoc score normalization. Items matching both lanes receive boosted
     priority; high-rank substring matches are not relegated below all FTS hits.
+
+    ``coverage`` ({memory_id: 0..1}, see ``_query_coverage``) adds the missing
+    signal BM25 cannot express: how much of the query a row actually contains.
+    Without it a row matching two common Thai bigrams ties with one matching
+    the full phrase, and RRF preserves whatever order the lexical lane picked.
     """
-    if not exact_rows:
+    if not exact_rows and coverage is None:
         return list(base_rows)
-    if not base_rows:
+    if not base_rows and coverage is None:
         return list(exact_rows)
 
     scores = {}
@@ -301,18 +311,106 @@ def _rrf_fuse_lanes(base_rows, exact_rows, k=60, base_weight=1.0, exact_weight=0
             row_by_id[mid] = row
         scores[mid] = scores.get(mid, 0.0) + (exact_weight / (k + rank + 1))
 
+    if coverage and not _coverage_ablated():
+        scores = {
+            mid: score + COVERAGE_WEIGHT * coverage.get(mid, 0.0)
+            for mid, score in scores.items()
+        }
+
     # Stable sort by RRF score descending; preserve insertion tie-break
     ranked_ids = sorted(scores.keys(), key=lambda x: scores[x], reverse=True)
     return [row_by_id[mid] for mid in ranked_ids]
 
 
-def _log_recall_telemetry(project_id, query, result_ids, elapsed_ms):
-    """Best-effort aggregate telemetry; never persist raw search queries."""
+#: Weight of IDF-weighted query coverage inside the fused score. RRF terms are
+#: ~0.01-0.03 per row, so this makes coverage decisive between rows that agree
+#: on lane membership, without overriding a row that leads both lanes.
+#: Tuned on the probe set in scripts/recall_benchmark.py.
+COVERAGE_WEIGHT = 0.05
+
+#: Minimum term length: ASCII needs 3 chars ('ai' would match 'said'), Thai
+#: needs 2 (glued script has no spaces to lean on).
+_COVERAGE_MIN_ASCII = 3
+_COVERAGE_MIN_NON_ASCII = 2
+
+
+def _coverage_terms(user_query: str) -> list[str]:
+    """Distinctive query terms: word tokens + Thai bigrams (the FTS term stream)."""
+    terms: list[str] = []
+    for tok in _query_tokens(user_query):
+        min_len = _COVERAGE_MIN_ASCII if tok.isascii() else _COVERAGE_MIN_NON_ASCII
+        if len(tok) >= min_len:
+            terms.append(tok)
+        terms.extend(_thai_bigrams(tok))
+    return list(dict.fromkeys(terms))
+
+
+def _query_coverage(conn, user_query, rows) -> dict:
+    """IDF-weighted share of the query's terms present in each candidate row.
+
+    BM25 cannot distinguish "matches every query token" from "matches two
+    common character bigrams", so the lexical lane ranks them together and RRF keeps that
+    order. Coverage is the missing signal. df comes from ONE instr scan of
+    memory_version (ponytail: substring df, not a tokenizer — a real segmenter
+    needs an owner-approved dependency).
+    """
+    terms = _coverage_terms(user_query)
+    if not terms or not rows:
+        return {}
+    try:
+        df_row = conn.execute(
+            'SELECT ' + ', '.join(['SUM(instr(content, ?) > 0)'] * len(terms)) +
+            ' FROM memory_version', terms).fetchone()
+        total = conn.execute('SELECT COUNT(*) FROM memory_version').fetchone()[0]
+    except sqlite3.Error:
+        return {}
+    total = max(1, int(total or 1))
+    weights = {}
+    for term, df in zip(terms, df_row or ()):
+        df = int(df or 0)
+        if df == 0:
+            continue  # term is absent from the store: no signal either way
+        weights[term] = math.log(1.0 + total / df)
+    if not weights:
+        return {}
+    denom = sum(weights.values())
+    out = {}
+    for row in rows:
+        content = str(row[5] or '')
+        out[row[0]] = sum(w for t, w in weights.items() if t in content) / denom
+    return out
+
+
+def _store_dir(conn):
+    """Directory of the connection's main DB file, or None for :memory:."""
+    if conn is None:
+        return os.path.expanduser("~/.memcore")
+    try:
+        for _seq, name, path in conn.execute('PRAGMA database_list'):
+            if name == 'main':
+                if not path:
+                    return None          # in-memory store: nowhere to log
+                return os.path.dirname(os.path.abspath(path))
+    except sqlite3.Error:
+        pass
+    return os.path.expanduser("~/.memcore")
+
+
+def _log_recall_telemetry(project_id, query, result_ids, elapsed_ms, conn=None):
+    """Best-effort aggregate telemetry; never persist raw search queries.
+
+    Telemetry lives beside the store it measures, not always in ~/.memcore:
+    a scratch store (MEMCORE_DB_PATH / temp file) used by a test or a probe
+    must never write into the live owner's usage.jsonl. An in-memory store
+    has no file to sit beside, so it logs nothing.
+    """
     try:
         import hashlib, os, time, json
         data_dir = os.environ.get("MEMCORE_DATA_DIR")
         if not data_dir:
-            data_dir = os.path.expanduser("~/.memcore")
+            data_dir = _store_dir(conn)
+        if data_dir is None:
+            return
         os.makedirs(data_dir, exist_ok=True)
         log_path = os.path.join(data_dir, "usage.jsonl")
         rec = {
@@ -333,7 +431,7 @@ def _log_recall_telemetry(project_id, query, result_ids, elapsed_ms):
 
 def _merge_exact_fallback(base_rows, exact_rows, limit, user_query,
                           query_tok=None, query_numbers=None,
-                          query_tokens=None):
+                          query_tokens=None, coverage=None):
     """Merge ranked primary candidates with exact substring fallback rows via RRF.
 
     C3: collapse across the whole overfetch window, demote contradictory
@@ -342,9 +440,10 @@ def _merge_exact_fallback(base_rows, exact_rows, limit, user_query,
     demoted row instead of being cut early.
     ``query_tok``/``query_numbers``/``query_tokens`` may be precomputed by
     search() so the query side of the incompatibility check is analyzed
-    exactly once (C2).
+    exactly once (C2). ``coverage`` is the IDF-weighted query-coverage map
+    from ``_query_coverage``.
     """
-    merged = _rrf_fuse_lanes(base_rows, exact_rows)
+    merged = _rrf_fuse_lanes(base_rows, exact_rows, coverage=coverage)
     merge_cap = min(500, limit * DISTINCT_OVERFETCH)
     if len(merged) > merge_cap:
         merged = merged[:merge_cap]
@@ -620,7 +719,7 @@ def search(conn, project_id, agent_id, query, limit=20,
     def _finish(rows):
         _log_recall_telemetry(
             project_id, user_query, [r[0] for r in rows],
-            (time.perf_counter() - t0) * 1000,
+            (time.perf_counter() - t0) * 1000, conn=conn,
         )
         return rows
 
@@ -696,10 +795,12 @@ def search(conn, project_id, agent_id, query, limit=20,
     query_numbers = _qd.numbers(user_query)
 
     fetch_cap = limit * 2 if (mode_norm == 'strict' or changed_since is not None) else limit
+    coverage = _query_coverage(
+        conn, user_query, list(fts_rows) + list(exact_rows))
     results = _merge_exact_fallback(
         fts_rows, exact_rows, fetch_cap, user_query,
         query_tok=query_tok, query_numbers=query_numbers,
-        query_tokens=query_tokens)
+        query_tokens=query_tokens, coverage=coverage)
 
     if results:
         stale_ids = _source_file_is_stale_readonly(conn, [r[0] for r in results])

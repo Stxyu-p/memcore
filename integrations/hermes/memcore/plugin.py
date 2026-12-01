@@ -708,6 +708,38 @@ def tool_memory_remember(args, ctx=None):
         return _tool_error('%s: %s' % (type(e).__name__, e))
 
 
+#: Project every bound session also reads from. Memories accumulate in the
+#: default project, so binding a directory to its own project silently drops
+#: them from the working set. Bindings isolate WRITES; reads stay whole.
+SHARED_PROJECT = 'default'
+
+
+def _shared_search_rows(conn, agent_id, project_id, query, limit):
+    """Bound-project hits first, then top up from the shared baseline.
+
+    Deduped by memory id, so a memory that exists in both projects appears once.
+    The shared project is only read when the agent is actually a member of it.
+    """
+    rows = core.search(conn, project_id, agent_id, query, limit=limit)
+    try:
+        shared_id = _resolve_project_id(conn, SHARED_PROJECT)
+    except Exception:
+        return rows
+    if not shared_id or shared_id == project_id:
+        return rows
+    member = conn.execute(
+        'SELECT 1 FROM project_membership WHERE project_id=? AND agent_id=?',
+        (shared_id, agent_id)).fetchone()
+    if member is None:
+        return rows
+    seen = {r[0] for r in rows}
+    for row in core.search(conn, shared_id, agent_id, query, limit=limit):
+        if row[0] not in seen:
+            rows.append(row)
+            seen.add(row[0])
+    return rows
+
+
 def tool_memory_search(args, ctx=None):
     query, err = _tool_str_arg(args, 'query', required=False, default='')
     if err:
@@ -721,7 +753,8 @@ def tool_memory_search(args, ctx=None):
         return store_error
     try:
         pid, aid = _require_bound_membership(conn, project, agent_name)
-        rows = core.recall(conn, pid, aid, query, limit=10)
+        rows = core.finalize_recall(
+            conn, _shared_search_rows(conn, aid, pid, query, limit=10))
         if args.get('include_content'):
             return _tool_ok(results=[
                 {'id': r[0], 'scope': r[1], 'lifecycle': r[2],
@@ -988,9 +1021,40 @@ def _ctx_profile(ctx):
         return ''
 
 
+#: Recovery point cadence for session boot. The store is the only copy of the
+#: owner's governed memory, and a stale snapshot was previously discoverable
+#: only by running `doctor` by hand. Boot is the one moment every session
+#: touches, so it is where the reminder belongs.
+AUTO_BACKUP_MAX_AGE_DAYS = 1.0
+
+
+def _auto_backup_if_stale(config) -> None:
+    """Create a recovery snapshot when the newest one is older than a day.
+
+    Best-effort by design: a backup failure must never block a session.
+    Disable with ``auto_backup: false`` in the memcore plugin settings.
+    """
+    try:
+        cfg = _memcore_cfg(config)
+        if cfg.get('auto_backup') is False:
+            return
+        store_path = default_store_path(config)
+        if not os.path.exists(store_path):
+            return
+        from memcore import store_backup
+        status = store_backup.verify_backups(
+            store_path, max_age_days=AUTO_BACKUP_MAX_AGE_DAYS)
+        if status.get('recovery_ready'):
+            return
+        store_backup.backup_store(store_path)
+    except Exception:
+        return
+
+
 def auto_join(ctx):
     """Insert agent row + membership on first boot when enabled. Best-effort."""
     config = _ctx_cfg(ctx)
+    _auto_backup_if_stale(config)
     cfg = _memcore_cfg(config)
     if not cfg.get('auto_join'):
         return

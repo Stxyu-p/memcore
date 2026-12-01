@@ -301,8 +301,8 @@ class MemCoreMemoryProvider(MemoryProvider):
             # core.search ranks matching pinned rows first. Over-fetch only by
             # the number of globally pinned rows we may remove, rather than a
             # fixed 50-row batch on every recall.
-            raw = core.search(
-                conn, self._project_id, self._agent_id, query,
+            raw = agent_plugin._shared_search_rows(
+                conn, self._agent_id, self._project_id, query,
                 limit=min(500, self._max_items + len(pinned))
             )
             hits = [row for row in raw if row[0] not in pinned_ids]

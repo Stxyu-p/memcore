@@ -279,6 +279,13 @@ def cmd_pulse(args):
             f'SELECT COUNT(*) {base} AND m.last_recalled IS NOT NULL '
             "AND datetime(m.last_recalled) >= datetime('now','-1 day')", params
         ).fetchone()[0]
+        # Dead weight: accepted memories that have never once surfaced in a
+        # recall. Nothing reported this before, so a store silently accumulates
+        # weight until someone goes looking.
+        never_recalled = conn.execute(
+            f'SELECT COUNT(*) {base} AND COALESCE(m.recall_count, 0) = 0 '
+            "AND m.lifecycle = 'accepted'", params
+        ).fetchone()[0]
         last = conn.execute(
             'SELECT m.id, m.updated_at, v.content FROM memory m '
             'JOIN memory_version v ON v.id=m.current_version_id AND v.memory_id=m.id '
@@ -311,6 +318,7 @@ def cmd_pulse(args):
         'decisions': decisions,
         'writes_24h': writes_24h,
         'recalled_24h_distinct': recalled_24h,
+        'never_recalled': never_recalled,
         'pending_reviews': journal.get('semantic_review_pending', 0),
         'last_write': (None if last is None else
                        {'id': last[0], 'at': last[1], 'preview': preview}),
@@ -330,6 +338,9 @@ def cmd_pulse(args):
     print('freshness: ' +
           ' '.join(f'{k}={v}' for k, v in sorted(by_freshness.items())))
     print(f'writes (24h): {writes_24h}   recalled (24h, distinct): {recalled_24h}')
+    accepted = by_lifecycle.get('accepted', 0)
+    pct = (100.0 * never_recalled / accepted) if accepted else 0.0
+    print(f'never recalled: {never_recalled}/{accepted} accepted ({pct:.0f}%)')
     print(f"pending reviews: {data['pending_reviews']}")
     if last is not None:
         print(f'last write: {last[0]}  {last[1]}  {preview}')
@@ -552,6 +563,41 @@ def cmd_mark_conflict(args):
     finally:
         conn.close()
 
+
+
+def cmd_resolve_conflict(args):
+    """Declare the survivor of a marked conflict: conflict -> accepted."""
+    conn = _open_existing(args)
+    try:
+        project_id = _project_or_exit(conn, args.project)
+        agent_id, exists = _agent_identity_or_exit(conn, args.agent)
+        if not exists:
+            sys.exit(f'error: agent {agent_id} does not exist; create it first')
+        row = conn.execute(
+            'SELECT project_id, lifecycle FROM memory WHERE id = ?',
+            (args.memory_id,)).fetchone()
+        if row is None:
+            sys.exit(f'error: memory not found: {args.memory_id}')
+        if row[0] != project_id:
+            sys.exit(
+                f'error: memory {args.memory_id} is not in project {args.project}')
+        if row[1] != 'conflict':
+            sys.exit(
+                f'error: memory {args.memory_id} is {row[1]}, not conflict; '
+                'nothing to resolve')
+        if not args.confirm:
+            print('resolving a conflict is a governed mutation. Re-run with --confirm.')
+            print(f'  survivor: {args.memory_id} -> accepted')
+            print(f'  reason: {args.reason}')
+            print('  the losing side keeps its lifecycle; reject it separately.')
+            return
+        try:
+            core.resolve_conflict(conn, args.memory_id, agent_id, args.reason)
+        except core.MemCoreError as e:
+            sys.exit(f'error: {e}')
+        print(f'resolved conflict: {args.memory_id} -> accepted')
+    finally:
+        conn.close()
 
 
 def cmd_history(args):

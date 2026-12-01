@@ -135,6 +135,14 @@ def _decay_ablated() -> bool:
         return False
 
 
+def _coverage_ablated() -> bool:
+    """MEMCORE_ABLATE_COVERAGE flag (ablation is eval-only); never raises."""
+    try:
+        return bool(_ablation.is_coverage_ablated())
+    except Exception:
+        return False
+
+
 
 
 

@@ -708,6 +708,37 @@ class TestToolsAgainstRealStore(ToolTestBase):
         # cross-project attempts changed nothing.
         self.assertEqual(row[0], 'accepted')
 
+    def test_auto_backup_creates_snapshot_once_per_day(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = str(pathlib.Path(tmp) / 'auto.db')
+            plugin.store.open_store(db).close()
+            cfg = {'config': make_config(store_path=db, project='bkp',
+                                         agent='hermes', auto_join=True),
+                   'profile_name': 'hermes'}
+            try:
+                plugin.auto_join(cfg)
+                snaps = list((pathlib.Path(tmp) / 'backups').glob('auto-*.db'))
+                self.assertEqual(len(snaps), 1)
+                # Second boot inside the freshness window must not pile up copies.
+                plugin.auto_join(cfg)
+                snaps = list((pathlib.Path(tmp) / 'backups').glob('auto-*.db'))
+                self.assertEqual(len(snaps), 1)
+            finally:
+                plugin.reset_conn()
+
+    def test_auto_backup_respects_opt_out(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = str(pathlib.Path(tmp) / 'off.db')
+            plugin.store.open_store(db).close()
+            cfg = make_config(store_path=db, project='bkp', agent='hermes',
+                              auto_join=True)
+            cfg['plugins']['memcore']['auto_backup'] = False
+            try:
+                plugin.auto_join({'config': cfg, 'profile_name': 'hermes'})
+                self.assertFalse((pathlib.Path(tmp) / 'backups').exists())
+            finally:
+                plugin.reset_conn()
+
     def test_auto_join_audited_once(self):
         cfg = {'config': make_config(store_path=self.store, project='auditjoin',
                                      agent='sora', auto_join=True),
@@ -1024,6 +1055,65 @@ class TestCtxConfig(unittest.TestCase):
     def test_nonempty_config_is_returned_as_is(self):
         cfg = make_config()
         self.assertIs(plugin._ctx_cfg({'config': cfg}), cfg)
+
+
+class TestSharedProjectReads(unittest.TestCase):
+    """A bound project must not hide the shared baseline (199/217 memories)."""
+
+    def _store(self, tmp, agent_member_of_default=True):
+        db = str(pathlib.Path(tmp) / 'shared.db')
+        conn = plugin.store.open_store(db)
+        conn.execute("INSERT INTO project (id,name) VALUES ('proj-default','default')")
+        conn.execute("INSERT INTO project (id,name) VALUES ('proj-bound','bound')")
+        conn.execute(
+            "INSERT INTO agent (id,name,profile_key) VALUES ('agent-h','hermes','hermes')")
+        conn.execute(
+            "INSERT INTO project_membership (project_id,agent_id,role) VALUES "
+            "('proj-bound','agent-h','owner')")
+        if agent_member_of_default:
+            conn.execute(
+                "INSERT INTO project_membership (project_id,agent_id,role) VALUES "
+                "('proj-default','agent-h','owner')")
+        conn.commit()
+        return conn
+
+    def test_bound_project_also_reads_the_shared_baseline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            conn = self._store(tmp)
+            try:
+                shared = plugin.core.create_memory(
+                    conn, 'proj-default', 'agent-h', 'shared baseline note about widget config',
+                    scope='project', lifecycle='accepted')[0]
+                local = plugin.core.create_memory(
+                    conn, 'proj-bound', 'agent-h', 'bound project note about widget config',
+                    scope='project', lifecycle='accepted')[0]
+                ids = [r[0] for r in plugin._shared_search_rows(
+                    conn, 'agent-h', 'proj-bound', 'widget config', limit=10)]
+                self.assertIn(local, ids)
+                self.assertIn(shared, ids)
+                self.assertLess(ids.index(local), ids.index(shared))
+            finally:
+                conn.close()
+
+    def test_non_member_never_reads_the_shared_baseline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            conn = self._store(tmp, agent_member_of_default=False)
+            try:
+                conn.execute(
+                    "INSERT INTO agent (id,name,profile_key) VALUES "
+                    "('agent-o','other','other')")
+                conn.execute(
+                    "INSERT INTO project_membership (project_id,agent_id,role) "
+                    "VALUES ('proj-default','agent-o','owner')")
+                conn.commit()
+                shared = plugin.core.create_memory(
+                    conn, 'proj-default', 'agent-o', 'shared baseline note about widget config',
+                    scope='project', lifecycle='accepted')[0]
+                ids = [r[0] for r in plugin._shared_search_rows(
+                    conn, 'agent-h', 'proj-bound', 'widget config', limit=10)]
+                self.assertNotIn(shared, ids)
+            finally:
+                conn.close()
 
 
 if __name__ == '__main__':

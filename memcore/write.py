@@ -77,6 +77,7 @@ from .write_governance import (
     _replay_idempotent_create,
     scan_contradictions,
     mark_contradiction,
+    resolve_conflict,
     pre_accept_conflict_check,
 )
 

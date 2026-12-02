@@ -62,7 +62,6 @@ class GraduationAndHardeningTests(unittest.TestCase):
             memory_type="lesson",
             lifecycle="accepted",
             when_to_use="When operating MemCore SQLite stores on Windows",
-            topics=["sqlite"],
         )
         mid2, _ = core.create_memory(
             self.conn,

@@ -4,6 +4,29 @@ All notable changes to MemCore are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Removed
+- **Every remaining trace of the cut topic/triple/tripwire domains.** Beyond the
+  crash fix below, the guarded-but-unreachable leftovers are gone too:
+  topic-partitioned freshness policies in `write._scan_freshness_decay`,
+  `triples` in project snapshot export/import, the `triples` vault frontmatter
+  writer, the dead `_parse_triples_meta` / `_parse_decision_frontmatter`
+  parsers, and the `decisions_created` vault stat. README no longer advertises
+  the deleted `topic`/`trading`/`tripwire` surfaces or the removed MCP surface
+  gate — it now documents the real 18 tools.
+
+### Fixed
+- **Half-cut topic/triple plumbing crashed the write paths.** `supersede(...,
+  topics=[...])` raised `OperationalError: no such table: memory_topic`, and a
+  vault rebuild called `write.store_topics` / `write.store_triples`, neither of
+  which exists any more. `create_memory(topics=/triples=)`, `recall(topics=)`,
+  `list_memories(topics=)` and `client.topic_get()` accepted arguments that
+  silently did nothing (their tables were dropped by `0024`). All of it is gone
+  now, so those surfaces fail loudly instead of lying.
+- Stale `tests/` fixtures: the vault test imported the deleted
+  `memcore.decision`, and the sleep test still asserted topic partitioning.
+
 ## [3.3.0] - 2026-12-01
 
 ### Removed

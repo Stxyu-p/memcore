@@ -94,7 +94,7 @@ class MemCore:
         when_to_use: str | None = None,
         auto_source_file: bool = True,
     ) -> str:
-        """Store a governed memory, optionally tied to a source file's SHA-256, situational trigger, and knowledge topics."""
+        """Store a governed memory, optionally tied to a source file's SHA-256 and situational trigger."""
         self._check_open()
         scrubbed_content = core.scrub_secrets(content)
         fp = core.fingerprint(scrubbed_content)
@@ -257,11 +257,6 @@ class MemCore:
         )
         self.conn.commit()
         return res
-
-    def topic_get(self, topic_id: str) -> dict[str, Any] | None:
-        """Fetch one topic by slug."""
-        self._check_open()
-        return core.get_topic(self.conn, topic_id)
 
     def reject(self, memory_id: str, reason: str = "rejected") -> None:
         """Reject and tombstone a memory."""

@@ -2,7 +2,7 @@
 MemCore — Git-Backed Project Snapshot Export and Import.
 
 Provides deterministic, cryptographically sealed JSONL exports of canonical project
-memories, tombstones, and triples for seamless Git synchronization across teams
+memories and tombstones for seamless Git synchronization across teams
 without running background sync daemons or open network ports.
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ def export_project_snapshot(
     project_id: str,
     out_path: str | pathlib.Path
 ) -> dict[str, Any]:
-    """Export canonical accepted project memories, triples, and active tombstones to JSONL."""
+    """Export canonical accepted project memories and active tombstones to JSONL."""
     out_p = pathlib.Path(out_path)
     out_p.parent.mkdir(parents=True, exist_ok=True)
 
@@ -47,13 +47,6 @@ def export_project_snapshot(
     records = []
     for r in mem_rows:
         mid, mtype, lifecycle, verif, freshness, fp, vid, content, reason, s_file, s_commit, s_hash, when = r
-        triples = []
-        if store._table_exists(conn, "memory_triple"):
-            t_cur = conn.execute(
-                "SELECT subject, predicate, object FROM memory_triple WHERE memory_id = ? AND version_id = ?",
-                (mid, vid)
-            )
-            triples = [list(t) for t in t_cur.fetchall()]
 
         records.append({
             "type": "memory",
@@ -67,7 +60,6 @@ def export_project_snapshot(
             "source_commit": s_commit,
             "source_hash": s_hash,
             "when_to_use": when,
-            "triples": triples,
         })
 
     # 2. Fetch active tombstones
@@ -170,7 +162,6 @@ def import_project_snapshot(
                     skipped_existing += 1
                     continue
 
-                triples = item.get("triples")
                 create_memory(
                     conn,
                     project_id=project_id,
@@ -184,7 +175,6 @@ def import_project_snapshot(
                     source_commit=item.get("source_commit"),
                     source_hash=item.get("source_hash"),
                     when_to_use=item.get("when_to_use"),
-                    triples=triples,
                     _manage_transaction=False
                 )
                 imported_memories += 1

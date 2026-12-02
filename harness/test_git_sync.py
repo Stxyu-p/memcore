@@ -14,7 +14,7 @@ class TestGitSync(unittest.TestCase):
         conn1.execute("INSERT OR IGNORE INTO project_membership(project_id, agent_id, role) VALUES ('team-repo', 'alice', 'owner')")
         conn1.commit()
 
-        # 1. Create canonical project memory with triples
+        # 1. Create canonical project memory
         create_memory(
             conn1,
             project_id="team-repo",
@@ -23,7 +23,6 @@ class TestGitSync(unittest.TestCase):
             scope="project",
             memory_type="decision",
             lifecycle="accepted",
-            triples=[("Frontend", "uses", "Tailwind CSS v4")]
         )
 
         # 2. Add an active tombstone

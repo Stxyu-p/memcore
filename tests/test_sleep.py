@@ -62,44 +62,40 @@ class TestSleepMetabolism(unittest.TestCase):
         self.assertIn("ThinkPad L570", report_txt)
 
 
-    def test_consolidate_does_not_merge_across_topics(self):
-        # Two memories with identical "ThinkPad L570:" prefix but DIFFERENT topics
-        # must NOT consolidate into one master record.
+    def test_consolidate_merges_within_same_partition(self):
+        # Consolidation partitions by (scope, memory_type) since the topic
+        # domain was dropped in 0024 — same partition => merged.
         from memcore.write import create_memory
         m1, _ = create_memory(
             self.conn, self.pid, self.aid,
             "ThinkPad L570: i5-7200U processor and 8GB RAM.",
             scope="project", memory_type="fact", lifecycle="accepted",
-            topics=["hardware/laptop"],
         )
         m2, _ = create_memory(
             self.conn, self.pid, self.aid,
             "ThinkPad L570: SanDisk 128GB SATA SSD.",
             scope="project", memory_type="fact", lifecycle="accepted",
-            topics=["notes/gear"],
-        )
-        stats = consolidate_memories(self.conn, agent_id=self.aid, project_id=self.pid)
-        # Both memories live in different partitions -> no cluster of size >=2.
-        self.assertEqual(stats["clusters_consolidated"], 0)
-        self.assertEqual(stats["memories_superseded"], 0)
-
-    def test_consolidate_merges_within_same_topic(self):
-        from memcore.write import create_memory
-        m1, _ = create_memory(
-            self.conn, self.pid, self.aid,
-            "ThinkPad L570: i5-7200U processor and 8GB RAM.",
-            scope="project", memory_type="fact", lifecycle="accepted",
-            topics=["hardware"],
-        )
-        m2, _ = create_memory(
-            self.conn, self.pid, self.aid,
-            "ThinkPad L570: SanDisk 128GB SATA SSD.",
-            scope="project", memory_type="fact", lifecycle="accepted",
-            topics=["hardware"],
         )
         stats = consolidate_memories(self.conn, agent_id=self.aid, project_id=self.pid)
         self.assertEqual(stats["clusters_consolidated"], 1)
         self.assertEqual(stats["memories_superseded"], 2)
+
+    def test_consolidate_does_not_merge_across_types(self):
+        # Different memory_type => different partition => never merged.
+        from memcore.write import create_memory
+        create_memory(
+            self.conn, self.pid, self.aid,
+            "ThinkPad L570: i5-7200U processor and 8GB RAM.",
+            scope="project", memory_type="fact", lifecycle="accepted",
+        )
+        create_memory(
+            self.conn, self.pid, self.aid,
+            "ThinkPad L570: SanDisk 128GB SATA SSD.",
+            scope="project", memory_type="lesson", lifecycle="accepted",
+        )
+        stats = consolidate_memories(self.conn, agent_id=self.aid, project_id=self.pid)
+        self.assertEqual(stats["clusters_consolidated"], 0)
+        self.assertEqual(stats["memories_superseded"], 0)
 
 
 if __name__ == "__main__":

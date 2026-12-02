@@ -17,7 +17,7 @@
   <a href="#why-memcore">Why MemCore</a> ·
   <a href="#how-it-works">How It Works</a> ·
   <a href="#cli-reference">CLI</a> ·
-  <a href="#mcp-and-hermes">MCP (30 Tools · 18 by Default) &amp; Hermes</a> ·
+  <a href="#mcp-and-hermes">MCP (18 Tools) &amp; Hermes</a> ·
   <a href="#verification">Verification</a>
 </p>
 
@@ -38,11 +38,10 @@ Flat agent memory stores dump raw conversational text into append-only files or 
 | **Disproven Claims** | Re-learns rejected errors across sessions. | **Tombstone Registry (`tombstone`)**: cryptographic claim fingerprints enforce permanent refusal barriers. |
 | **Context Bloat** | Injects full prose paragraphs every turn. | **Progressive Retrieval (L0 / L1 / L2)**: compact `#mID [scope\|lifecycle]` headlines, expanding on demand. |
 | **Opaque Storage** | Trapped in binary blobs or external SaaS. | **Markdown Vault Mirror + Disposable Rebuild**: human-readable `.md` vault with `memcore rebuild` recovery. |
-| **Repeated Debugging Loops** | Retries failing fixes blindly. | **Tripwires & File Gotchas**: arms failure patterns (`tripwire`) and surfaces file-scoped hazards (`gotchas`). |
+| **Repeated Debugging Loops** | Retries failing fixes blindly. | **File Gotchas**: file-scoped hazards and invariants stored as governed memories (`memcore gotchas`). |
 | **Prompt Poisoning** | Web scrapes auto-promote untrusted claims. | **Tainted Context Guard**: forces untrusted external I/O into `candidate` quarantine instead of `accepted`. |
 | **Bilingual Recall** | Plain BM25 misses glued Thai/CJK terms. | **Reciprocal Rank Fusion ($k=60$)**: combines SQLite FTS5 BM25 with normalized Unicode/alias substring matching. |
 | **Procedural Promotion** | High-recall workflows remain buried in notes. | **Skill Graduation Pipeline (`graduate`)**: exports `skill-proof.candidate.v1` JSONL or links to existing skills. |
-| **Domain Organization** | Facts accumulate without structure or trade tracking. | **Knowledge Topics & Trading Pack**: hierarchical `topic` slugs plus structured thesis → trade → review logs. |
 
 ---
 
@@ -51,18 +50,18 @@ Flat agent memory stores dump raw conversational text into append-only files or 
 
 ```text
   Human & Git Layer: Markdown Vault (~/.memcore/vault/)
-  ├── profile.md, wiki/*.md, decisions/*.md, dream-reports/*.md, tombstones.md
+  ├── profile.md, wiki/*.md, dream-reports/*.md, tombstones.md
                          ▲        │
          vault export / sync    rebuild
                          │        ▼
   In-Process Engine: SQLite WAL + FTS5 (~/.memcore/memory.db)
   ├── Governance    : [scope | lifecycle | verification | freshness] + tombstones
   ├── Lexical RRF   : FTS5 BM25 + Unicode/CJK/Thai substring lane (zero models)
-  ├── Anti-Loop     : tripwire registry, file gotchas, sleep metabolism, compact
+  ├── Anti-Loop     : file gotchas, sleep metabolism, compact
   └── Graduation    : memcore graduate export (skill-proof.candidate.v1 JSONL)
                          │
                          ▼
-     30-Tool stdio MCP Server / CLI / Optional Hermes Provider
+     18-Tool stdio MCP Server / CLI / Optional Hermes Provider
 ```
 
 ### Epistemic Dimensions & Progressive Context
@@ -96,10 +95,10 @@ MemCore resolves the caller identity automatically when a single agent or projec
 ```bash
 pip install memcore-omnix
 
-# Initialize store, backups, bindings, and register the 30-tool MCP server across detected clients
+# Initialize store, backups, bindings, and register the 18-tool MCP server across detected clients
 memcore install
 
-# Check SQLite integrity, FTS5 sync (memory/decision/tripwire), provenance seals, and backups
+# Check SQLite integrity, FTS5 sync (memory_version), provenance seals, and backups
 memcore doctor --json
 memcore pulse --project default
 
@@ -122,7 +121,6 @@ memcore show mem-abc123
 memcore read mem-abc123 --level outline            # Metadata/structure without body prose
 memcore supersede mem-abc123 "New fact" --reason "Updated invariant"
 memcore reject mem-abc123 "Disproven by production trace"
-memcore topic create ai/agents --title "Agent Architecture"
 ```
 
 ### Vault, Recovery, Git Project Sync & Compaction
@@ -138,11 +136,9 @@ memcore compact --project default --older-than 14 --dry-run
 memcore sleep --vault ~/.memcore/vault --project default
 ```
 
-### Tripwires, Gotchas & Closed-Loop Skill Graduation
+### File Gotchas & Closed-Loop Skill Graduation
 
 ```bash
-memcore tripwire arm --project default --error "OperationalError: database is locked" --failed "Used DEFERRED tx" --file "store.py"
-memcore tripwire check --project default --query "database is locked"
 memcore gotchas store.py --json
 
 # Review high-recall memories, export Contract 1 JSONL, or pipe directly to Skill Proof
@@ -155,20 +151,16 @@ memcore graduate dismiss <memory-id> --reason "static hardware fact" --project d
 ---
 
 <a id="mcp-and-hermes"></a>
-## MCP Server (30 Tools, 18 Advertised by Default) & Optional Hermes Integration
+## MCP Server (18 Tools) & Optional Hermes Integration
 
 `memcore install` registers the stdio JSON-RPC server (`memcore mcp` / `memcore-mcp`) across Claude Code, Codex CLI, Gemini CLI, Antigravity, Cursor, Windsurf, VS Code, OpenCode, and Cline.
 
-**Surface gate:** tools whose backing tables have never held a row in a real store — knowledge topics, triples, tripwires and the trading pack — are not advertised by default, so an agent reads 18 schemas instead of 30. Nothing is removed: set `MEMCORE_MCP_SURFACE=full` to advertise all 30, and a call to a dormant tool answers with that hint.
-
 | Category | MCP Tools |
 | :--- | :--- |
-| **Core Memory (12)** | `memory_remember`, `memory_search`, `memory_list`, `memory_get`, `memory_promote`, `memory_supersede`, `memory_reject`, `memory_feedback`, `memory_review_queue`, `memory_review_decide`, `memory_triple_query`, `memory_status` |
+| **Core Memory (11)** | `memory_remember`, `memory_search`, `memory_list`, `memory_get`, `memory_promote`, `memory_supersede`, `memory_reject`, `memory_feedback`, `memory_review_queue`, `memory_review_decide`, `memory_status` |
 | **Health & Maintenance (4)** | `memory_doctor`, `memory_contradictions`, `memory_decay`, `memory_backup` |
-| **Hazards & Tripwires (4)** | `memory_gotchas`, `memory_tripwire_check`, `memory_tripwire_arm`, `memory_tripwire_disarm` |
+| **Hazards & Gotchas (1)** | `memory_gotchas` |
 | **Skill Graduation (2)** | `memory_graduation_candidates`, `memory_graduate` |
-| **Knowledge Topics (5)** | `topic_create`, `topic_list`, `topic_show`, `topic_update`, `topic_delete` |
-| **Trading Pack (3)** | `trading_thesis`, `trading_trade`, `trading_review` |
 
 ### MCP Process Identity, Scope & Recall Telemetry
 

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import pathlib
 import re
 import sqlite3
@@ -138,17 +137,6 @@ def export_vault(
             meta["source_file"] = r[7]
         if r[8]:
             meta["source_commit"] = r[8]
-        # Optional knowledge triples bound to the CURRENT version only (JSON keeps
-        # arbitrary subject/predicate/object text round-trippable). Sorted for
-        # deterministic vault output so git diffs stay meaningful.
-        if store._table_exists(conn, 'memory_triple'):
-            tri_rows = conn.execute(
-                'SELECT subject, predicate, object FROM memory_triple '
-                'WHERE memory_id = ? AND version_id = ? '
-                'ORDER BY subject, predicate, object', (r[0], r[10])
-            ).fetchall()
-            if tri_rows:
-                meta["triples"] = json.dumps([list(t) for t in tri_rows], ensure_ascii=False)
         first_line = r[6].strip().split("\n")[0]
         slug = _slugify(first_line)
         f_name = f"{slug}.md" if slug != "item" else f"{r[0]}.md"
@@ -225,59 +213,6 @@ def _parse_multi_frontmatter(content: str) -> list[tuple[dict[str, str], str]]:
     return entries
 
 
-def _parse_triples_meta(meta: dict[str, str]) -> list | None:
-    """Parse the JSON 'triples' frontmatter value into [[s, p, o], ...].
-
-    Returns None when the key is absent OR unparseable — a typo in a vault file
-    must never unlink stored triples. An explicitly empty list is honoured.
-    """
-    raw = meta.get("triples")
-    if raw is None:
-        return None
-    try:
-        parsed = json.loads(raw)
-    except Exception:
-        return None
-    if not isinstance(parsed, list):
-        return None
-    out = []
-    for t in parsed:
-        if isinstance(t, (list, tuple)) and len(t) == 3:
-            s, p, o = (str(x).strip() for x in t)
-            if s and p and o:
-                out.append([s, p, o])
-    return out
-
-
-def _parse_decision_frontmatter(meta: dict[str, str], body: str) -> dict[str, Any]:
-    """Rebuild a decision dict from exported decisions/*.md frontmatter + body.
-       Round-trips title/date/rationale/context/options/consequences.
-    """
-    sections = {}
-    current: str | None = None
-    for line in body.splitlines():
-        if line.startswith("## "):
-            current = line[3:].strip().lower()
-            sections[current] = []
-        elif current and line.strip():
-            sections[current].append(line)
-    d = {
-        "title": meta.get("title", "").strip(),
-        "date": meta.get("date"),
-        "scope": meta.get("scope", "project"),
-        "status": meta.get("status", "proposed"),
-        "lifecycle": meta.get("lifecycle", "candidate"),
-        "verification": meta.get("verification", "unverified"),
-        "freshness": meta.get("freshness", "current"),
-        "chosen": meta.get("chosen"),
-    }
-    if "context" in sections: d["context"] = "\n".join(sections["context"])
-    if "rationale" in sections: d["rationale"] = "\n".join(sections["rationale"])
-    if "options" in sections: d["options"] = "\n".join(sections["options"])
-    if "consequences" in sections: d["consequences"] = "\n".join(sections["consequences"])
-    return d
-
-
 _LEGAL_INITIAL_LIFECYCLES = ("candidate", "accepted", "conflict")
 
 
@@ -304,12 +239,11 @@ def import_vault(
 ) -> dict[str, int]:
     v_path = _normalize_vault_path(vault_dir)
     if not v_path.exists():
-        return {"memories_superseded": 0, "memories_created": 0, "decisions_created": 0, "unchanged": 0}
+        return {"memories_superseded": 0, "memories_created": 0, "unchanged": 0}
 
     stats = {
         "memories_superseded": 0,
         "memories_created": 0,
-        "decisions_created": 0,
         "skipped_foreign": 0,
         "unchanged": 0,
     }
@@ -332,11 +266,6 @@ def import_vault(
             body = body.strip()
             if not body:
                 continue
-            parsed_topics = None
-            raw_topics = meta.get("topics")
-            if raw_topics:
-                parsed_topics = [t.strip() for t in str(raw_topics).split(",") if t.strip()]
-            parsed_triples = _parse_triples_meta(meta)
             mem_id = meta.get("id")
             if mem_id:
                 row = conn.execute(
@@ -357,24 +286,13 @@ def import_vault(
                 if row is not None:
                     curr_content, curr_life, curr_ver = row[0].strip(), row[1], row[2]
                     if curr_content != body:
-                        _write.supersede(conn, mem_id, agent_id, body, reason="Markdown vault sync",
-                                         topics=parsed_topics, triples=parsed_triples)
+                        _write.supersede(conn, mem_id, agent_id, body, reason="Markdown vault sync")
                         desired_life = meta.get("lifecycle", curr_life)
                         if desired_life == "accepted":
                             conn.execute("UPDATE memory SET lifecycle='accepted' WHERE id=?", (mem_id,))
                             conn.commit()
                         stats["memories_superseded"] += 1
                     else:
-                        if parsed_topics is not None:
-                            _write.store_topics(conn, mem_id, None, parsed_topics, replace=True)
-                        if parsed_triples is not None and store._table_exists(conn, 'memory_triple'):
-                            # Sync only this version: historical versions keep
-                            # their own triples (bitemporal history is intact).
-                            conn.execute(
-                                "DELETE FROM memory_triple WHERE memory_id = ? AND version_id = ?",
-                                (mem_id, curr_ver),
-                            )
-                            _write.store_triples(conn, mem_id, curr_ver, parsed_triples)
                         stats["unchanged"] += 1
                 else:
                     target_life = meta.get("lifecycle", "accepted")
@@ -383,8 +301,6 @@ def import_vault(
                         scope=meta.get("scope", "project"),
                         memory_type=meta.get("type", "fact"),
                         lifecycle=target_life if target_life in _LEGAL_INITIAL_LIFECYCLES else "candidate",
-                        topics=parsed_topics,
-                        triples=parsed_triples,
                         memory_id=mem_id,
                     )
                     _restore_lifecycle(conn, new_id, target_life, agent_id)
@@ -396,8 +312,6 @@ def import_vault(
                     scope=meta.get("scope", "project"),
                     memory_type=meta.get("type", "fact"),
                     lifecycle=target_life if target_life in _LEGAL_INITIAL_LIFECYCLES else "candidate",
-                    topics=parsed_topics,
-                    triples=parsed_triples,
                 )
                 _restore_lifecycle(conn, new_id, target_life, agent_id)
                 stats["memories_created"] += 1

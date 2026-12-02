@@ -44,26 +44,13 @@ class TestVaultExport(unittest.TestCase):
             self.conn, self.pid, self.aid, "PostgreSQL runs on port 5433 with SSL.",
             scope="project", memory_type="fact", lifecycle="accepted"
         )
-        # 5. Decision
-        from memcore.decision import create_decision
-        create_decision(
-            self.conn, self.pid, self.aid, "Adopt Single-Pass Regex Prefilter",
-            rationale="Eliminates superlinear regex backtrack in 0.4ms",
-            status="accepted", lifecycle="accepted"
-        )
+        # 5. Decision layer was cut in 0025 — no decision fixture.
 
         stats = export_vault(self.conn, self.vault_path, project_id=self.pid)
-        self.assertGreaterEqual(stats["files_written"], 4)
+        self.assertGreaterEqual(stats["files_written"], 3)
         self.assertTrue((self.vault_path / "profile.md").is_file())
         self.assertTrue((self.vault_path / "tombstones.md").is_file())
         self.assertTrue((self.vault_path / "wiki").is_dir())
-        self.assertTrue((self.vault_path / "decisions").is_dir())
-
-        dec_files = list((self.vault_path / "decisions").glob("*.md"))
-        self.assertGreaterEqual(len(dec_files), 1)
-        dec_txt = dec_files[0].read_text(encoding="utf-8")
-        self.assertIn("Adopt Single-Pass Regex Prefilter", dec_txt)
-        self.assertIn("Rationale", dec_txt)
 
         # Check profile.md content
         prof_txt = (self.vault_path / "profile.md").read_text(encoding="utf-8")

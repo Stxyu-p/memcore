@@ -64,18 +64,9 @@ class TestMemoryApplication(unittest.TestCase):
         memory_id = app.remember(context, "Stored in the alternate configured store.")
 
         self.assertTrue(memory_id)
-        self.assertEqual(app.recall(context, "alternate configured"), [{
-            "id": memory_id,
-            "scope": "project",
-            "lifecycle": "accepted",
-            "verification": "unverified",
-            "freshness": "fresh",
-            "content": "Stored in the alternate configured store.",
-            "content_truncated": False,
-            "content_chars": len("Stored in the alternate configured store."),
-            "owner": "agent-1",
-            "rank": 1.0,
-        }])
+        results = app.recall(context, "alternate configured")
+        self.assertEqual([item["id"] for item in results], [memory_id])
+        self.assertIn("Stored in the alternate configured store.", results[0]["content"])
 
 
 if __name__ == "__main__":

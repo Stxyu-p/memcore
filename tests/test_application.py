@@ -39,6 +39,55 @@ class TestMemoryApplication(unittest.TestCase):
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0]["id"], memory_id)
 
+    def test_promote_moves_private_memory_to_project_scope(self):
+        memory_id = self.app.remember(
+            self.context, "Promote this private preference.", scope="private"
+        )
+
+        self.app.promote(self.context, memory_id)
+        result = self.app.get(self.context, memory_id)
+
+        self.assertEqual(result[0]["scope"], "project")
+
+    def test_supersede_updates_the_current_memory_content(self):
+        memory_id = self.app.remember(self.context, "The active cache is Redis.")
+
+        self.app.supersede(
+            self.context, memory_id, "The active cache is Dragonfly.",
+            reason="The deployment changed.",
+        )
+        results = self.app.recall(self.context, "active cache", limit=5)
+
+        self.assertEqual([item["id"] for item in results], [memory_id])
+        self.assertIn("Dragonfly", results[0]["content"])
+
+    def test_reject_removes_memory_from_governed_recall(self):
+        memory_id = self.app.remember(self.context, "Retire this temporary preference.")
+
+        self.app.reject(self.context, memory_id, reason="No longer valid.")
+
+        self.assertEqual(
+            self.app.recall(self.context, "temporary preference", limit=5), []
+        )
+
+    def test_feedback_returns_the_applied_stale_outcome(self):
+        memory_id = self.app.remember(self.context, "A fact that became stale.")
+
+        result = self.app.feedback(self.context, memory_id, "stale")
+
+        self.assertEqual(result, {"memory_id": memory_id, "outcome": "stale"})
+
+    def test_callable_store_resolver_selects_configured_database(self):
+        app = MemoryApplication(store_resolver=lambda store_id: self.db_path)
+        context = AgentContext(
+            agent_id="agent-1", project_id="project-1", store_id="callable"
+        )
+
+        memory_id = app.remember(context, "Resolved by a trusted callable.")
+        results = app.recall(context, "trusted callable")
+
+        self.assertEqual([item["id"] for item in results], [memory_id])
+
     def test_unknown_store_binding_fails_closed_without_resolver(self):
         context = AgentContext(agent_id="agent-1", project_id="project-1", store_id="other")
 

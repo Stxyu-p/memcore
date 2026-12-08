@@ -36,7 +36,7 @@ The following is a conceptual Python contract, not an implementation commitment 
 
 ```python
 from dataclasses import dataclass
-from typing import Protocol, Sequence
+from typing import Protocol
 
 @dataclass(frozen=True)
 class AgentContext:
@@ -49,8 +49,8 @@ class AgentContext:
     # Optional host context; never used as authority by itself.
     workspace: str | None = None
     session_id: str | None = None
-    # Explicit capabilities resolved by trusted configuration/policy.
-    permissions: frozenset[str] = frozenset()
+    # v1 deliberately carries no caller-supplied permission claims.
+    # Existing MemCore membership, role, and ownership checks remain authoritative.
     # Opaque identifier for a configured store binding. Do not accept arbitrary
     # filesystem paths from model/tool arguments.
     store_id: str = "default"
@@ -58,7 +58,7 @@ class AgentContext:
 @dataclass(frozen=True)
 class RememberInput:
     content: str
-    memory_type: str = "note"
+    memory_type: str = "fact"
     idempotency_key: str | None = None
     source_file: str | None = None
     source_commit: str | None = None
@@ -67,8 +67,8 @@ class RememberInput:
 @dataclass(frozen=True)
 class RecallInput:
     query: str
-    limit: int = 10
-    include_content: bool = False
+    limit: int = 5
+    include_content: bool = True
 
 class MemoryApplication(Protocol):
     def remember(self, context: AgentContext, request: RememberInput): ...
@@ -97,10 +97,12 @@ The concrete implementation may use existing MemCore result/error types. The imp
 - Workspace/cwd is contextual metadata. It may help a trusted adapter resolve a project binding, but it is not an authorization credential.
 - Project membership and private-memory ownership checks remain enforced by MemCore. Context fields do not bypass those checks.
 
-### Permissions
+### Authorization and permissions
 
-- Permissions are resolved by trusted configuration/policy and checked in the application/domain boundary.
-- Initial capabilities should be small and explicit (for example `memory:read`, `memory:write`, `memory:govern`). Avoid a generic unrestricted admin flag in normal agent contexts.
+- AgentContext v1 carries identity and scope, not permission claims. A context object is not an authorization token.
+- The Application Service binds the explicit agent/project/store context and delegates authorization to the existing MemCore client/domain checks for project membership, role, and private-memory ownership.
+- Do not add a parallel permission engine or trust model-supplied capability strings in this foundation.
+- Fine-grained capability tokens (for example `memory:read`, `memory:write`, `memory:govern`) are deferred to a separate design after adapter contracts and policy enforcement points are established.
 - Existing governance rules (including candidate/accepted behavior, explicit remember semantics, corroboration, tombstones, and private ownership) remain authoritative. This RFC does not redefine them.
 
 ### Store binding
@@ -114,13 +116,13 @@ The concrete implementation may use existing MemCore result/error types. The imp
 
 The Application Service owns:
 
-1. Context validation and authorization.
-2. Use-case orchestration for remember, recall, get, promote, supersede, reject, and feedback.
-3. Idempotency and duplicate handling where a use case supports retries.
-4. Consistent result and error semantics.
-5. Recall orchestration and the single canonical point for governance-aware filtering/ranking.
-6. Audit/event emission for mutations.
-7. Transaction boundaries across domain operations and persistence.
+1. Structural validation of the trusted AgentContext and explicit binding of agent, project, and store.
+2. Authorization enforcement by delegating to the existing MemCore client/domain membership, role, and ownership checks; it must not create a competing policy engine.
+3. Use-case orchestration for remember, recall, get, promote, supersede, reject, and feedback.
+4. Idempotency and duplicate handling where a use case supports retries.
+5. Consistent result and error semantics, while preserving existing MemCore error behavior in the initial facade.
+6. Recall orchestration and the single canonical point for governance-aware filtering/ranking.
+7. Audit/event emission for mutations and transaction boundaries where the underlying domain operations require them.
 
 It must not own transport concerns such as JSON-RPC framing, MCP protocol negotiation, Hermes hook lifecycle, CLI argument parsing, or HARK voice/session continuity.
 
@@ -164,21 +166,11 @@ The existing HARK `MemCoreBridge` and `hark_memory.py` CLI path should be consol
 
 ## Error semantics
 
-Use stable, machine-readable error codes internally and map them at each transport boundary. At minimum distinguish:
+The initial facade preserves existing MemCore exceptions and adds a clear failure for unknown configured store bindings. It does not yet promise a new cross-adapter error-code contract.
 
-- `INVALID_CONTEXT`
-- `IDENTITY_NOT_FOUND`
-- `IDENTITY_AMBIGUOUS`
-- `PROJECT_NOT_FOUND`
-- `NOT_A_PROJECT_MEMBER`
-- `PERMISSION_DENIED`
-- `MEMORY_NOT_FOUND`
-- `VALIDATION_ERROR`
-- `CONFLICT`
-- `STORE_UNAVAILABLE`
-- `INTERNAL_ERROR`
+A later adapter-conformance step should define stable machine-readable codes for context, identity, project membership, authorization, validation, conflict, storage, and internal failures, then map them at each transport boundary.
 
-Do not leak stack traces, SQL, filesystem secrets, or other internal details through MCP/tool results. Existing human-readable CLI diagnostics can remain, backed by stable internal codes.
+Regardless of transport, do not leak stack traces, SQL, filesystem secrets, or other internal details through MCP/tool results. Existing human-readable CLI diagnostics can remain.
 
 ## Non-goals
 
@@ -233,6 +225,5 @@ Remote multi-device access, optional semantic retrieval, and additional storage 
 1. Should the public SDK accept a pre-resolved `AgentContext` only, or also provide a trusted `ContextResolver` helper for common local configuration?
 2. Should `store_id` be a configured symbolic name resolved by a registry, or a typed local StoreHandle created by the SDK?
 3. Which exact legacy CLI/MCP output fields are relied on by existing HARK and Hermes versions and therefore must be frozen by contract tests?
-4. Should permissions be explicit capabilities in v1, or should current role/membership checks remain the only authorization mechanism until the service boundary is stable?
 
-These questions should be resolved before implementing the public SDK surface. They do not block building the internal facade behind existing adapters.
+These questions should be resolved before committing to a public SDK surface. They do not block building the internal facade behind existing adapters.

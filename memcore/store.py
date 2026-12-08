@@ -930,6 +930,23 @@ def _pre_0017_bitemporal(conn):
 #: transaction before its SQL (ADD COLUMN is not idempotent in SQL, so the
 #: ALTERs live here behind _ensure_column); post-hooks run after the SQL and
 #: before bookkeeping. The retry loop in _apply_migration stays generic.
+def _pre_0025_retired_decision_guard(conn):
+    """Refuse to drop legacy decision data that has not been migrated."""
+    nonempty = []
+    for table in ('decision', 'decision_link'):
+        if not _table_exists(conn, table):
+            continue
+        count = conn.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]
+        if count:
+            nonempty.append(f'{table}={count}')
+    if nonempty:
+        details = ', '.join(nonempty)
+        raise StoreError(
+            'migration 0025 refuses to drop non-empty retired decision tables '
+            f'({details}); export or explicitly migrate this data before retrying'
+        )
+
+
 _PRE_MIGRATION_HOOKS = {
     '0013_current_version_ownership': _pre_0013_ownership_guard,
     '0014_provenance_seal': lambda conn: _ensure_column(
@@ -938,6 +955,7 @@ _PRE_MIGRATION_HOOKS = {
     '0016_scope_detail': lambda conn: _ensure_column(
         conn, 'memory', 'scope_detail', 'TEXT'),
     '0017_bitemporal_valid_until': _pre_0017_bitemporal,
+    '0025_drop_decision_tables': _pre_0025_retired_decision_guard,
 }
 
 _POST_MIGRATION_HOOKS = {

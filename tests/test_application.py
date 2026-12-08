@@ -9,8 +9,9 @@ from memcore.context import AgentContext
 
 class TestMemoryApplication(unittest.TestCase):
     def setUp(self):
-        self.tmp_dir = tempfile.mkdtemp(prefix="memcore-application-test-")
-        self.db_path = os.path.join(self.tmp_dir, "memory.db")
+        self.tmp_dir = tempfile.TemporaryDirectory(prefix="memcore-application-test-")
+        self.addCleanup(self.tmp_dir.cleanup)
+        self.db_path = os.path.join(self.tmp_dir.name, "memory.db")
         conn = store.open_store(self.db_path)
         conn.execute("INSERT INTO project (id, name) VALUES (?, ?)", ("project-1", "Project One"))
         conn.execute("INSERT INTO agent (id, name, profile_key) VALUES (?, ?, ?)", ("agent-1", "Agent One", "agent-1"))
@@ -45,7 +46,7 @@ class TestMemoryApplication(unittest.TestCase):
             self.app.recall(context, "anything")
 
     def test_store_resolver_selects_configured_database(self):
-        other_db = os.path.join(self.tmp_dir, "other.db")
+        other_db = os.path.join(self.tmp_dir.name, "other.db")
         conn = store.open_store(other_db)
         conn.execute("INSERT INTO project (id, name) VALUES (?, ?)", ("project-1", "Project One"))
         conn.execute("INSERT INTO agent (id, name, profile_key) VALUES (?, ?, ?)", ("agent-1", "Agent One", "agent-1"))

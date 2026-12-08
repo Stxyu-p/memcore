@@ -954,6 +954,18 @@ def _run_migration_body(conn, name, sql, rebuild_fk: bool) -> None:
     migration 0004 temporarily disables FK enforcement and runs
     foreign_key_check before commit, per SQLite guidance.
     """
+    original_temp_store = None
+    if name == '0025_drop_decision_tables':
+        # FTS5 DROP may need SQLite's temp database. A host with an unavailable
+        # or unwritable OS temp directory otherwise fails with SQLITE_CANTOPEN.
+        original_temp_store = conn.execute('PRAGMA temp_store').fetchone()[0]
+        if original_temp_store != 2:
+            if conn.execute('SELECT 1 FROM sqlite_temp_master LIMIT 1').fetchone():
+                raise StoreError(
+                    'migration 0025 requires an unused SQLite temp schema '
+                    'before switching temp_store to MEMORY'
+                )
+            conn.execute('PRAGMA temp_store = MEMORY')
     if rebuild_fk:
         conn.execute('PRAGMA foreign_keys = OFF')
     try:
@@ -1002,6 +1014,8 @@ def _run_migration_body(conn, name, sql, rebuild_fk: bool) -> None:
     finally:
         if rebuild_fk:
             conn.execute('PRAGMA foreign_keys = ON')
+        if original_temp_store is not None and original_temp_store != 2:
+            conn.execute(f'PRAGMA temp_store = {original_temp_store}')
 
 
 

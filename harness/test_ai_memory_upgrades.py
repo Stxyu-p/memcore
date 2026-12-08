@@ -14,6 +14,7 @@ import telemetry_test_support
 import json
 import os
 import pathlib
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -86,8 +87,14 @@ class AiMemoryUpgradesTest(unittest.TestCase):
         self.assertEqual(row[1], str((repo_root / rel_target).resolve()))
         self.assertEqual(row[2], core.compute_file_hash(repo_root / rel_target))
 
-        # Outside-workspace traversal must never auto-bind
-        outside_file = pathlib.Path(self.tmpdir) / 'outside.py'
+        # Outside-workspace traversal must never auto-bind. Place this fixture
+        # beside the repository rather than under the OS temp directory: on
+        # restricted Windows hosts tempfile may fall back to Path.cwd().
+        outside_tmp = tempfile.TemporaryDirectory(
+            prefix='memcore_outside_workspace_', dir=str(repo_root.parent)
+        )
+        self.addCleanup(outside_tmp.cleanup)
+        outside_file = pathlib.Path(outside_tmp.name) / 'outside.py'
         outside_file.write_text('X = 1\n', encoding='utf-8')
         mid_out, _ = core.create_memory(
             self.conn,
